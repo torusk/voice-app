@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>OnsetLab</title>
+    <meta name="theme-color" content="#f6f5f2" />
+    <link rel="stylesheet" href="./styles.css?v=9" />
+  </head>
+  <body data-mode="ja">
+    <div class="app-shell">
+      <!-- Top Header -->
+      <header class="top-bar">
+        <div class="mode-switcher" role="tablist" aria-label="練習モード">
+          <button
+            id="mode-ja"
+            type="button"
+            class="mode-tab active"
+            role="tab"
+            aria-selected="true"
+            data-mode="ja"
+          >
+            日本語
+          </button>
+          <button
+            id="mode-zh"
+            type="button"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            data-mode="zh"
+          >
+            中国語
+          </button>
+        </div>
+        <div class="top-actions">
+          <button id="lang-toggle" type="button" class="pill-btn">繁體中文</button>
+          <button
+            id="lab-toggle"
+            type="button"
+            class="icon-btn"
+            aria-label="詳細・調整"
+            aria-controls="lab-modal"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Stage -->
+      <main class="stage">
+        <div id="error-banner" class="error-banner hidden" role="alert">
+          <span id="error-text"></span>
+          <button id="error-dismiss" type="button" class="text-btn">閉じる</button>
+        </div>
+
+        <!-- View A: 5-Phrase Guided Session -->
+        <section id="session-view" class="session-view">
+          <div id="hero-intro" class="hero-intro">
+            <h1 id="hero-title" class="hero-title">日本語っぽい発声？<br />中国語っぽい発声？</h1>
+            <p id="hero-sub" class="hero-sub">か・た・ぱ・ち行と母音の5フレーズから判定します</p>
+          </div>
+
+          <div class="progress-row">
+            <div id="progress-segments" class="progress-segments" aria-hidden="true">
+              <span class="seg"></span>
+              <span class="seg"></span>
+              <span class="seg"></span>
+              <span class="seg"></span>
+              <span class="seg"></span>
+            </div>
+            <span id="step-counter" class="step-counter">1 / 5</span>
+            <button
+              id="btn-reset-session"
+              type="button"
+              class="reset-icon-btn hidden"
+              aria-label="最初からやり直す"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="prompt-stage">
+            <div id="prompt-card" class="card prompt-card">
+              <span id="prompt-cue" class="prompt-cue">声に出して言ってください</span>
+              <p id="prompt-text" class="prompt-text">こんにちは</p>
+              <p id="prompt-meta" class="prompt-meta">konnichiwa</p>
+              <div id="step-feedback" class="step-feedback hidden" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="done-pills" class="done-pills hidden"></div>
+        </section>
+
+        <!-- View B: Direct Result Share Card + Phrase Details -->
+        <section id="summary-view" class="summary-view hidden">
+          <div class="result-card-preview">
+            <img id="summary-card-img" class="summary-card-img" alt="診断結果カード" />
+          </div>
+
+          <div class="share-row">
+            <button id="btn-share-confirm" type="button" class="share-btn share-btn-primary">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                <polyline points="16 6 12 2 8 6" />
+                <line x1="12" y1="2" x2="12" y2="15" />
+              </svg>
+              <span id="label-share-action">画像をシェア / 保存</span>
+            </button>
+            <button id="btn-copy-link" type="button" class="share-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+              <span id="label-copy-link">リンクをコピー</span>
+            </button>
+          </div>
+
+          <p id="detail-section-title" class="detail-section-title">フレーズ別の詳細（タップで波形・再生）</p>
+          <div id="summary-list" class="summary-list"></div>
+        </section>
+      </main>
+
+      <!-- Bottom Thumb-Zone Dock -->
+      <footer class="mic-dock">
+        <!-- Session Controls -->
+        <div id="dock-session" class="dock-session">
+          <div class="record-btn-wrap">
+            <div id="volume-ring" class="volume-ring" aria-hidden="true"></div>
+            <button id="btn-record" type="button" class="record-btn" data-state="idle">
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span id="eq-bars" class="eq-bars" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </span>
+              <svg class="mic-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                <path
+                  d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span id="label-record">スタート</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Controls -->
+        <div id="dock-summary" class="dock-summary hidden">
+          <button id="btn-restart" type="button" class="dock-btn-primary">もう一度</button>
+          <button id="btn-set-ref" type="button" class="dock-btn-secondary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+            <span id="label-set-ref">お手本にする</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Subtle Toast -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Lab Settings Sheet Modal -->
+    <div id="lab-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2 id="lab-title" class="modal-title">詳細・調整</h2>
+          <button id="lab-close" type="button" class="text-btn">閉じる</button>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span id="metric-rise-label" class="metric-name">立ち上がり時間</span>
+            <strong id="metric-rise-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-slope-label" class="metric-name">最大上昇スピード</span>
+            <strong id="metric-slope-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-early-label" class="metric-name">冒頭エネルギー比</span>
+            <strong id="metric-early-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-edge-label" class="metric-name">喉のエッジ度</span>
+            <strong id="metric-edge-val" class="metric-val">—</strong>
+          </div>
+        </div>
+
+        <div class="calibration-block">
+          <div class="calibration-head">
+            <label id="calibration-label" for="calibration-slider">感度補正</label>
+            <strong id="calibration-value">0</strong>
+          </div>
+          <input
+            id="calibration-slider"
+            type="range"
+            min="-20"
+            max="20"
+            step="1"
+            value="0"
+            class="calibration-slider"
+          />
+        </div>
+
+        <div class="demo-block">
+          <p id="demo-title" class="demo-title">デモ結果を見る</p>
+          <div class="demo-buttons">
+            <button id="btn-demo-soft" type="button" class="demo-btn">日本語 5問デモ</button>
+            <button id="btn-demo-tight" type="button" class="demo-btn">中国語 5問デモ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/app.js?v=9"></script>
+  </body>
+</html>
