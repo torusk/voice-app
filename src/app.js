@@ -1,17 +1,33 @@
 /**
- * OnsetLab - Hands-free 5-phrase guided session, zero-emoji SVG UI & direct share card
+ * Hitokoe v14 - Web prototype matching iOS Plan B Editorial design & features
+ * Zero %, zero emojis, zero gradients. 40 phrases, Zhuyin/Pinyin, Traditional/Simplified,
+ * Reference Audio (1.0x/0.5x), Clear Count + Rank, and Pack Bests.
  */
 
-import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=13';
-import { AudioEngine } from './audio.js?v=13';
-import { I18N } from './i18n.js?v=13';
-import { PROMPTS } from './prompts.js?v=13';
-import { generateShareCard } from './shareCard.js?v=13';
-import { drawOnsetGraph } from './visualizer.js?v=13';
+import {
+  analyzeOnset,
+  generateSyntheticWave,
+  rankFromResult,
+  verdictFromNativeScore,
+} from './analyzer.js?v=14';
+import { AudioEngine } from './audio.js?v=14';
+import { I18N } from './i18n.js?v=14';
+import {
+  PACKS,
+  RANDOM_PACK_ID,
+  getDisplayText,
+  getPackPhrases,
+  getVocalTip,
+} from './prompts.js?v=14';
+import { generateShareCard } from './shareCard.js?v=14';
+import { drawOnsetGraph } from './visualizer.js?v=14';
 
 const STORAGE_KEYS = {
-  lang: 'onsetlab_lang',
+  lang: 'hitokoe_lang_v1',
+  script: 'hitokoe_script_v1',
+  reading: 'hitokoe_reading_v1',
   calibration: 'onsetlab_calibration',
+  bests: 'hitokoe_pack_bests_v1',
 };
 
 const AUTO_ADVANCE_MS = 750;
@@ -19,28 +35,35 @@ const AUTO_ADVANCE_MS = 750;
 const CHEVRON_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 
+const SPEAKER_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+
 const PLAY_SVG =
-  '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
 
 const state = {
-  lang: loadLang(),
-  mode: 'ja', // 'ja' | 'zh'
-  phase: 'session', // 'session' | 'summary'
+  lang: loadPref(STORAGE_KEYS.lang, ['ja', 'zh-TW'], 'ja'),
+  chineseScript: loadPref(STORAGE_KEYS.script, ['traditional', 'simplified'], 'traditional'),
+  readingStyle: loadPref(STORAGE_KEYS.reading, ['zhuyin', 'pinyin', 'both'], 'both'),
+  mode: 'ja',
+  selectedPackId: PACKS.ja[0].id,
+  sessionPhrases: PACKS.ja[0].phrases,
+  phase: 'session',
   stepIndex: 0,
-  takes: [], // [{ promptId, promptText, samples, sampleRate, result }]
+  takes: [],
   isDemoSet: false,
   expandedIndex: null,
-  referenceSet: null, // { id, mode, avgScore, byPromptId: Map<promptId, result> }
+  referenceSet: null,
   currentRunId: null,
   calibrationOffset: loadCalibration(),
+  packBests: loadPackBests(),
   labOpen: false,
-  micState: 'idle', // 'idle' | 'listening' | 'speaking' | 'advancing'
+  micState: 'idle',
   sessionActive: false,
   errorKey: null,
 };
 
 const audio = new AudioEngine();
-
 let advanceTimer = null;
 let advanceResolve = null;
 let toastTimer = null;
@@ -51,45 +74,66 @@ let latestShareDataUrl = null;
 const el = {
   modeJa: document.getElementById('mode-ja'),
   modeZh: document.getElementById('mode-zh'),
-  langToggle: document.getElementById('lang-toggle'),
   labToggle: document.getElementById('lab-toggle'),
+  packBar: document.getElementById('pack-bar'),
+  progressRow: document.getElementById('progress-row'),
+  progressPackTitle: document.getElementById('progress-pack-title'),
+  progressSegments: document.getElementById('progress-segments'),
+  stepCounter: document.getElementById('step-counter'),
+  btnResetSession: document.getElementById('btn-reset-session'),
   errorBanner: document.getElementById('error-banner'),
   errorText: document.getElementById('error-text'),
   errorDismiss: document.getElementById('error-dismiss'),
   sessionView: document.getElementById('session-view'),
-  heroIntro: document.getElementById('hero-intro'),
   heroTitle: document.getElementById('hero-title'),
-  heroSub: document.getElementById('hero-sub'),
-  progressSegments: document.getElementById('progress-segments'),
-  stepCounter: document.getElementById('step-counter'),
-  btnResetSession: document.getElementById('btn-reset-session'),
   promptCard: document.getElementById('prompt-card'),
   promptCue: document.getElementById('prompt-cue'),
+  zhInlineToggles: document.getElementById('zh-inline-toggles'),
+  btnScriptToggle: document.getElementById('btn-script-toggle'),
+  btnReadingToggle: document.getElementById('btn-reading-toggle'),
   promptText: document.getElementById('prompt-text'),
-  promptMeta: document.getElementById('prompt-meta'),
+  readingBox: document.getElementById('reading-box'),
+  promptMeaning: document.getElementById('prompt-meaning'),
+  promptTip: document.getElementById('prompt-tip'),
+  btnRefPlay: document.getElementById('btn-ref-play'),
+  labelRefPlay: document.getElementById('label-ref-play'),
+  btnRefSlow: document.getElementById('btn-ref-slow'),
   stepFeedback: document.getElementById('step-feedback'),
-  donePills: document.getElementById('done-pills'),
+  stepStrip: document.getElementById('step-strip'),
   summaryView: document.getElementById('summary-view'),
   summaryCardImg: document.getElementById('summary-card-img'),
   btnShareConfirm: document.getElementById('btn-share-confirm'),
   labelShareAction: document.getElementById('label-share-action'),
   btnCopyLink: document.getElementById('btn-copy-link'),
   labelCopyLink: document.getElementById('label-copy-link'),
+  btnSetRef: document.getElementById('btn-set-ref'),
+  labelSetRef: document.getElementById('label-set-ref'),
   detailSectionTitle: document.getElementById('detail-section-title'),
   summaryList: document.getElementById('summary-list'),
   dockSession: document.getElementById('dock-session'),
   dockSummary: document.getElementById('dock-summary'),
-  volumeRing: document.getElementById('volume-ring'),
-  btnRecord: document.getElementById('btn-record'),
   eqBars: document.getElementById('eq-bars'),
+  btnRecord: document.getElementById('btn-record'),
   labelRecord: document.getElementById('label-record'),
   btnRestart: document.getElementById('btn-restart'),
-  btnSetRef: document.getElementById('btn-set-ref'),
-  labelSetRef: document.getElementById('label-set-ref'),
   toast: document.getElementById('toast'),
   labModal: document.getElementById('lab-modal'),
   labTitle: document.getElementById('lab-title'),
   labClose: document.getElementById('lab-close'),
+  uiLangLabel: document.getElementById('ui-lang-label'),
+  uiLangJa: document.getElementById('ui-lang-ja'),
+  uiLangZh: document.getElementById('ui-lang-zh'),
+  scriptLabel: document.getElementById('script-label'),
+  scriptTrad: document.getElementById('script-trad'),
+  scriptSimp: document.getElementById('script-simp'),
+  readingStyleGroup: document.getElementById('reading-style-group'),
+  readingStyleLabel: document.getElementById('reading-style-label'),
+  readingZhuyin: document.getElementById('reading-zhuyin'),
+  readingPinyin: document.getElementById('reading-pinyin'),
+  readingBoth: document.getElementById('reading-both'),
+  calibrationLabel: document.getElementById('calibration-label'),
+  calibrationValue: document.getElementById('calibration-value'),
+  calibrationSlider: document.getElementById('calibration-slider'),
   metricRiseLabel: document.getElementById('metric-rise-label'),
   metricRiseVal: document.getElementById('metric-rise-val'),
   metricSlopeLabel: document.getElementById('metric-slope-label'),
@@ -98,9 +142,6 @@ const el = {
   metricEarlyVal: document.getElementById('metric-early-val'),
   metricEdgeLabel: document.getElementById('metric-edge-label'),
   metricEdgeVal: document.getElementById('metric-edge-val'),
-  calibrationLabel: document.getElementById('calibration-label'),
-  calibrationValue: document.getElementById('calibration-value'),
-  calibrationSlider: document.getElementById('calibration-slider'),
   demoTitle: document.getElementById('demo-title'),
   btnDemoSoft: document.getElementById('btn-demo-soft'),
   btnDemoTight: document.getElementById('btn-demo-tight'),
@@ -108,26 +149,50 @@ const el = {
 
 const eqBarNodes = Array.from(el.eqBars.querySelectorAll('i'));
 
-function loadLang() {
+function loadPref(key, allowed, fallback) {
   try {
-    const saved = localStorage.getItem(STORAGE_KEYS.lang);
-    if (saved === 'ja' || saved === 'zh-TW') return saved;
+    const val = localStorage.getItem(key);
+    if (allowed.includes(val)) return val;
   } catch {
-    // Ignore storage errors
+    // ignore
   }
-  return 'ja';
+  return fallback;
+}
+
+function savePref(key, val) {
+  try {
+    localStorage.setItem(key, String(val));
+  } catch {
+    // ignore
+  }
 }
 
 function loadCalibration() {
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEYS.calibration));
-    if (Number.isFinite(saved)) {
-      return Math.max(-20, Math.min(20, Math.round(saved)));
-    }
+    if (Number.isFinite(saved)) return Math.max(-20, Math.min(20, Math.round(saved)));
   } catch {
-    // Ignore storage errors
+    // ignore
   }
   return 0;
+}
+
+function loadPackBests() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.bests) || '{}');
+    if (raw && typeof raw === 'object') return raw;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function savePackBests() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.bests, JSON.stringify(state.packBests));
+  } catch {
+    // ignore
+  }
 }
 
 function t() {
@@ -138,51 +203,45 @@ function toNativeScore(tightnessScore, mode = state.mode) {
   return mode === 'ja' ? Math.max(0, Math.min(100, 100 - tightnessScore)) : tightnessScore;
 }
 
-function nativeScoreClass(nativeScore) {
-  if (nativeScore >= 55) return 'good';
-  if (nativeScore >= 38) return 'mid';
-  return 'other';
+function verdictLabel(verdict, mode = state.mode) {
+  const dict = t();
+  if (verdict === 'clear') return dict.verdictClear;
+  if (verdict === 'close') return dict.verdictClose;
+  return mode === 'ja' ? dict.verdictHabitJa : dict.verdictHabitZh;
 }
 
-function nativeScoreTag(nativeScore) {
+function getTierLabel(avgNative) {
   const dict = t();
   if (state.mode === 'ja') {
-    if (nativeScore >= 55) return dict.tagJaHigh;
-    if (nativeScore >= 38) return dict.tagJaMid;
-    return dict.tagJaLow;
-  }
-  if (nativeScore >= 55) return dict.tagZhHigh;
-  if (nativeScore >= 38) return dict.tagZhMid;
-  return dict.tagZhLow;
-}
-
-function getTierLabel(avgNativeScore) {
-  const dict = t();
-  if (state.mode === 'ja') {
-    if (avgNativeScore >= 78) return dict.tierJaNative;
-    if (avgNativeScore >= 55) return dict.tierJaNatural;
-    if (avgNativeScore >= 38) return dict.tierJaMid;
+    if (avgNative >= 78) return dict.tierJaNative;
+    if (avgNative >= 58) return dict.tierJaNatural;
+    if (avgNative >= 42) return dict.tierJaMid;
     return dict.tierJaOther;
   }
-  if (avgNativeScore >= 75) return dict.tierZhNative;
-  if (avgNativeScore >= 55) return dict.tierZhNatural;
-  if (avgNativeScore >= 38) return dict.tierZhMid;
+  if (avgNative >= 75) return dict.tierZhNative;
+  if (avgNative >= 58) return dict.tierZhNatural;
+  if (avgNative >= 42) return dict.tierZhMid;
   return dict.tierZhOther;
 }
 
-function getPromptMeta(item) {
-  const meaning = state.lang === 'zh-TW' ? item.meaningZhTw : item.meaningJa;
-  if (meaning && item.reading) return `${item.reading} / ${meaning}`;
-  return item.reading || meaning || '';
+function effectiveReadingStyle(mode = state.mode) {
+  if (mode === 'zh' && state.chineseScript === 'simplified') return 'pinyin';
+  return state.readingStyle;
+}
+
+function getActivePackTitle() {
+  const dict = t();
+  if (state.selectedPackId === RANDOM_PACK_ID) return dict.packRandom;
+  const found = (PACKS[state.mode] || []).find((p) => p.id === state.selectedPackId);
+  if (!found) return '';
+  return state.lang === 'zh-TW' ? found.titleZhTw : found.titleJa;
 }
 
 function showToast(message) {
   clearTimeout(toastTimer);
   el.toast.textContent = message;
   el.toast.classList.remove('hidden');
-  toastTimer = setTimeout(() => {
-    el.toast.classList.add('hidden');
-  }, 1900);
+  toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 1900);
 }
 
 function showError(key) {
@@ -205,27 +264,47 @@ function renderError() {
   el.errorBanner.classList.remove('hidden');
 }
 
-function setLabOpen(open) {
-  state.labOpen = open;
-  el.labToggle.setAttribute('aria-expanded', String(open));
-  el.labModal.classList.toggle('hidden', !open);
-  if (open) renderLabMetrics();
+function stopReferenceSpeech() {
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function playReference(phrase, slow = false) {
+  if (!phrase) return;
+  if (state.micState !== 'idle') pauseHandsFree();
+  audio.stopPlayback();
+  if (!('speechSynthesis' in window)) {
+    showError('errSpeechUnsupported');
+    return;
+  }
+  stopReferenceSpeech();
+  const text = getDisplayText(phrase, state.chineseScript);
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang =
+    state.mode === 'ja'
+      ? 'ja-JP'
+      : state.chineseScript === 'simplified'
+        ? 'zh-CN'
+        : 'zh-TW';
+  utt.rate = slow ? 0.58 : 0.96;
+  window.speechSynthesis.speak(utt);
 }
 
 function updateEqualizer(rms) {
-  const active = state.micState === 'speaking';
-  const idleBase = state.micState === 'listening' ? 0.14 : 0;
-  const level = Math.min(1, Math.max(idleBase, rms * 11));
-  const weights = [0.55, 0.85, 1.0, 0.8, 0.5];
-
+  const active = state.micState === 'speaking' || state.micState === 'listening';
+  el.eqBars.classList.toggle('active', active);
+  const level = state.micState === 'speaking' ? Math.min(1, Math.max(0.24, rms * 11)) : active ? 0.16 : 0;
+  const weights = [0.42, 0.74, 1.0, 0.74, 0.42];
   eqBarNodes.forEach((bar, i) => {
-    const jitter = active ? 0.85 + Math.sin(performance.now() / 65 + i * 1.4) * 0.15 : 1;
-    const h = Math.round(5 + level * 15 * weights[i] * jitter);
-    bar.style.height = `${h}px`;
+    const wave =
+      state.micState === 'speaking' ? 0.8 + Math.sin(performance.now() / 65 + i * 1.3) * 0.2 : 1;
+    bar.style.height = `${Math.max(4, Math.round(4 + 16 * weights[i] * level * wave))}px`;
   });
-
-  const ringScale = active ? 1 + Math.min(0.24, rms * 2.2) : 1;
-  el.volumeRing.style.transform = `scale(${ringScale.toFixed(3)})`;
 }
 
 function cancelAdvanceWait() {
@@ -257,15 +336,19 @@ function pauseHandsFree() {
   cancelAdvanceWait();
   audio.closeSession();
   state.micState = 'idle';
-  el.promptCard.classList.remove('is-speaking', 'advancing');
+  el.promptCard.classList.remove('is-speaking');
   updateEqualizer(0);
   renderMicButton();
-  renderHeroIntro();
+  renderPackOrProgressBar();
 }
 
 function resetSession() {
   pauseHandsFree();
   audio.stopPlayback();
+  stopReferenceSpeech();
+  if (state.selectedPackId === RANDOM_PACK_ID) {
+    state.sessionPhrases = getPackPhrases(state.mode, RANDOM_PACK_ID);
+  }
   state.phase = 'session';
   state.stepIndex = 0;
   state.takes = [];
@@ -279,18 +362,215 @@ function resetSession() {
   renderAll();
 }
 
-function renderHeroIntro() {
+function selectPack(packId) {
+  pauseHandsFree();
+  state.selectedPackId = packId;
+  state.sessionPhrases = getPackPhrases(state.mode, packId);
+  resetSession();
+}
+
+function setUILanguage(nextLang) {
+  state.lang = nextLang;
+  savePref(STORAGE_KEYS.lang, nextLang);
+  if (nextLang === 'zh-TW') {
+    state.chineseScript = 'traditional';
+    state.readingStyle = 'zhuyin';
+    savePref(STORAGE_KEYS.script, 'traditional');
+    savePref(STORAGE_KEYS.reading, 'zhuyin');
+  } else if (state.readingStyle === 'zhuyin') {
+    state.readingStyle = 'both';
+    savePref(STORAGE_KEYS.reading, 'both');
+  }
+  renderAll();
+}
+
+function setChineseScript(nextScript) {
+  state.chineseScript = nextScript;
+  savePref(STORAGE_KEYS.script, nextScript);
+  if (nextScript === 'simplified') {
+    state.readingStyle = 'pinyin';
+  } else {
+    state.readingStyle = state.lang === 'zh-TW' ? 'zhuyin' : 'both';
+  }
+  savePref(STORAGE_KEYS.reading, state.readingStyle);
+  renderAll();
+}
+
+function setReadingStyle(nextStyle) {
+  state.readingStyle = nextStyle;
+  savePref(STORAGE_KEYS.reading, nextStyle);
+  renderAll();
+}
+
+function setLabOpen(open) {
+  state.labOpen = open;
+  el.labToggle.setAttribute('aria-expanded', String(open));
+  el.labModal.classList.toggle('hidden', !open);
+  if (open) renderLabMetrics();
+}
+
+function renderPackOrProgressBar() {
   const dict = t();
-  const show = state.phase === 'session' && state.takes.length === 0 && state.micState === 'idle';
-  el.heroIntro.classList.toggle('hidden', !show);
-  el.heroTitle.textContent = dict.heroTitle;
-  el.heroSub.textContent = dict.heroSub;
+  const isFresh = state.phase === 'session' && state.takes.length === 0 && state.micState === 'idle';
+  el.packBar.classList.toggle('hidden', !isFresh);
+  el.progressRow.classList.toggle('hidden', isFresh || state.phase === 'summary');
+
+  if (isFresh) {
+    el.packBar.innerHTML = '';
+    const packs = PACKS[state.mode] || [];
+    packs.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pack-pill${state.selectedPackId === p.id ? ' active' : ''}`;
+      btn.textContent = state.lang === 'zh-TW' ? p.titleZhTw : p.titleJa;
+      btn.addEventListener('click', () => selectPack(p.id));
+      el.packBar.appendChild(btn);
+    });
+    const randBtn = document.createElement('button');
+    randBtn.type = 'button';
+    randBtn.className = `pack-pill${state.selectedPackId === RANDOM_PACK_ID ? ' active' : ''}`;
+    randBtn.textContent = dict.packRandom;
+    randBtn.addEventListener('click', () => selectPack(RANDOM_PACK_ID));
+    el.packBar.appendChild(randBtn);
+  } else if (state.phase === 'session') {
+    el.progressPackTitle.textContent = getActivePackTitle();
+    const segs = el.progressSegments.querySelectorAll('.seg');
+    segs.forEach((seg, idx) => {
+      seg.className = 'seg';
+      if (idx < state.takes.length) seg.classList.add('done');
+      else if (idx === state.stepIndex) seg.classList.add('current');
+    });
+    const total = state.sessionPhrases.length;
+    el.stepCounter.textContent = `${String(Math.min(state.stepIndex + 1, total)).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+    el.btnResetSession.classList.toggle('hidden', state.takes.length === 0);
+  }
+}
+
+function renderReadingBox(phrase) {
+  const dict = t();
+  el.readingBox.innerHTML = '';
+
+  if (state.mode === 'ja') {
+    const p = document.createElement('span');
+    p.className = 'reading-romaji';
+    p.textContent = phrase.pinyin || '';
+    el.readingBox.appendChild(p);
+    return;
+  }
+
+  const eff = effectiveReadingStyle('zh');
+  if (eff === 'both' && phrase.zhuyin && phrase.pinyin) {
+    const row1 = document.createElement('div');
+    row1.className = 'reading-row';
+    const b1 = document.createElement('span');
+    b1.className = 'reading-badge';
+    b1.textContent = dict.readingLabelPinyin;
+    const t1 = document.createElement('span');
+    t1.className = 'reading-pinyin';
+    t1.textContent = phrase.pinyin;
+    row1.append(b1, t1);
+
+    const hr = document.createElement('hr');
+    hr.className = 'hairline';
+
+    const row2 = document.createElement('div');
+    row2.className = 'reading-row';
+    const b2 = document.createElement('span');
+    b2.className = 'reading-badge zhuyin-badge';
+    b2.textContent = dict.readingLabelZhuyin;
+    const t2 = document.createElement('span');
+    t2.className = 'reading-zhuyin';
+    t2.textContent = phrase.zhuyin;
+    row2.append(b2, t2);
+
+    el.readingBox.append(row1, hr, row2);
+  } else if (eff === 'zhuyin' && phrase.zhuyin) {
+    const z = document.createElement('span');
+    z.className = 'reading-zhuyin solo';
+    z.textContent = phrase.zhuyin;
+    el.readingBox.appendChild(z);
+  } else {
+    const p = document.createElement('span');
+    p.className = 'reading-pinyin solo';
+    p.textContent = phrase.pinyin || '';
+    el.readingBox.appendChild(p);
+  }
+}
+
+function renderSessionView() {
+  const dict = t();
+  const phrases = state.sessionPhrases;
+  const current = phrases[Math.min(state.stepIndex, phrases.length - 1)];
+
+  el.heroTitle.textContent = state.mode === 'ja' ? dict.heroTitleJa : dict.heroTitleZh;
+  el.promptCue.textContent = dict.promptCue;
+  el.promptText.textContent = getDisplayText(current, state.chineseScript);
+  el.labelRefPlay.textContent = dict.btnListenRef;
+  el.btnRefSlow.textContent = dict.btnListenRefSlow;
+
+  el.zhInlineToggles.classList.toggle('hidden', state.mode !== 'zh');
+  if (state.mode === 'zh') {
+    el.btnScriptToggle.textContent =
+      state.chineseScript === 'traditional' ? dict.scriptTraditional : dict.scriptSimplified;
+    el.btnReadingToggle.classList.toggle('hidden', state.chineseScript === 'simplified');
+    el.btnReadingToggle.textContent =
+      state.readingStyle === 'zhuyin'
+        ? dict.readingZhuyin
+        : state.readingStyle === 'pinyin'
+          ? dict.readingPinyin
+          : dict.readingBoth;
+  }
+
+  renderReadingBox(current);
+
+  const meaning = state.lang === 'zh-TW' ? current.meaningZhTw : current.meaningJa;
+  if (meaning) {
+    el.promptMeaning.textContent = meaning;
+    el.promptMeaning.classList.remove('hidden');
+  } else {
+    el.promptMeaning.classList.add('hidden');
+  }
+
+  el.promptTip.textContent = getVocalTip(state.mode, current.group, state.lang);
+
+  // 5-Step Strip
+  el.stepStrip.innerHTML = '';
+  phrases.forEach((p, idx) => {
+    const isDone = idx < state.takes.length;
+    const isCurrent = idx === state.stepIndex && !isDone;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `step-tile${isCurrent ? ' current' : ''}${isDone ? ' done' : ''}`;
+
+    const top = document.createElement('span');
+    top.className = 'step-tile-top';
+    if (isDone) {
+      const take = state.takes[idx];
+      const v = verdictFromNativeScore(toNativeScore(take.result.tightnessScore));
+      top.classList.add(v);
+      top.textContent = verdictLabel(v);
+    } else {
+      top.textContent = String(idx + 1);
+    }
+
+    const txt = document.createElement('span');
+    txt.className = 'step-tile-text';
+    txt.textContent = getDisplayText(p, state.chineseScript);
+
+    tile.append(top, txt);
+    tile.addEventListener('click', () => {
+      if (state.micState === 'idle' && state.takes.length === 0) {
+        state.stepIndex = idx;
+        renderSessionView();
+      }
+    });
+    el.stepStrip.appendChild(tile);
+  });
 }
 
 function renderMicButton() {
   const dict = t();
   el.btnRecord.dataset.state = state.micState;
-  el.volumeRing.classList.toggle('active', state.micState === 'speaking');
   el.promptCard.classList.toggle('is-speaking', state.micState === 'speaking');
 
   if (state.micState === 'idle') {
@@ -301,62 +581,22 @@ function renderMicButton() {
     updateEqualizer(0);
   } else if (state.micState === 'speaking') {
     el.labelRecord.textContent = dict.btnSpeaking;
-  } else if (state.micState === 'advancing') {
+  } else {
     el.labelRecord.textContent = dict.btnNextStep;
     updateEqualizer(0);
   }
 }
 
-function renderSessionView() {
-  const dict = t();
-  const prompts = PROMPTS[state.mode];
-  const current = prompts[Math.min(state.stepIndex, prompts.length - 1)];
-
-  renderHeroIntro();
-
-  const segs = el.progressSegments.querySelectorAll('.seg');
-  segs.forEach((seg, idx) => {
-    seg.className = 'seg';
-    if (idx < state.takes.length) seg.classList.add('done');
-    else if (idx === state.stepIndex) seg.classList.add('current');
-  });
-
-  el.stepCounter.textContent = `${Math.min(state.stepIndex + 1, prompts.length)} / ${prompts.length}`;
-  el.btnResetSession.classList.toggle('hidden', state.takes.length === 0);
-  el.btnResetSession.setAttribute('aria-label', dict.resetAria);
-
-  el.promptCue.textContent = dict.promptCue;
-  el.promptText.textContent = current.text;
-  el.promptMeta.textContent = getPromptMeta(current);
-
-  if (state.takes.length === 0) {
-    el.donePills.classList.add('hidden');
-    el.donePills.innerHTML = '';
-  } else {
-    el.donePills.classList.remove('hidden');
-    el.donePills.innerHTML = '';
-    for (const take of state.takes) {
-      const ns = toNativeScore(take.result.tightnessScore);
-      const pill = document.createElement('span');
-      pill.className = 'done-pill';
-      const label = document.createTextNode(`${take.promptText} `);
-      const num = document.createElement('strong');
-      num.className = nativeScoreClass(ns);
-      num.textContent = `${ns}${dict.scoreUnit}`;
-      pill.appendChild(label);
-      pill.appendChild(num);
-      el.donePills.appendChild(pill);
-    }
-  }
-}
-
 function computeSummaryStats() {
-  const tightnessScores = state.takes.map((item) => item.result.tightnessScore);
+  const total = state.takes.length;
+  const nativeScores = state.takes.map((item) => toNativeScore(item.result.tightnessScore));
+  const verdicts = nativeScores.map((ns) => verdictFromNativeScore(ns));
+  const clearCount = verdicts.filter((v) => v === 'clear').length;
+  const avgNative = Math.round(nativeScores.reduce((a, b) => a + b, 0) / total);
   const avgTightness = Math.round(
-    tightnessScores.reduce((a, b) => a + b, 0) / tightnessScores.length
+    state.takes.reduce((a, b) => a + b.result.tightnessScore, 0) / total
   );
-  const nativeScores = tightnessScores.map((s) => toNativeScore(s));
-  const avgNativeScore = Math.round(nativeScores.reduce((a, b) => a + b, 0) / nativeScores.length);
+  const rank = rankFromResult(clearCount, total, avgNative);
 
   let bestIndex = 0;
   let watchIndex = 0;
@@ -365,69 +605,89 @@ function computeSummaryStats() {
     if (nativeScores[i] < nativeScores[watchIndex]) watchIndex = i;
   }
 
-  return { avgNativeScore, avgTightness, bestIndex, watchIndex };
+  return { clearCount, total, rank, avgNative, avgTightness, bestIndex, watchIndex, verdicts, nativeScores };
 }
 
-function buildInsight(avgNativeScore, bestTake, watchTake) {
+function buildInsight(stats) {
   const dict = t();
-  const best = bestTake.promptText;
-  const watch = watchTake.promptText;
-  const watchNative = toNativeScore(watchTake.result.tightnessScore);
+  const best = getDisplayText(state.takes[stats.bestIndex].phrase, state.chineseScript);
+  const watchItem = state.takes[stats.watchIndex];
+  const watch = getDisplayText(watchItem.phrase, state.chineseScript);
 
+  if (stats.verdicts[stats.watchIndex] === 'clear') {
+    return (state.mode === 'ja' ? dict.insightJaGood : dict.insightZhGood).replace('{best}', best);
+  }
   if (state.mode === 'ja') {
-    if (avgNativeScore >= 55 && watchNative >= 48) {
-      return dict.insightJaGood.replace('{best}', best);
-    }
-    if (avgNativeScore < 42) {
-      return dict.insightJaTight.replace('{watch}', watch);
-    }
-    return dict.insightJaMixed.replace('{best}', best).replace('{watch}', watch);
+    const tpl = watchItem.phrase.onsetType === 'vowel' ? dict.coachJaVowel : dict.coachJaPlosive;
+    return tpl.replace('{watch}', watch);
   }
-
-  if (avgNativeScore >= 55 && watchNative >= 48) {
-    return dict.insightZhGood.replace('{best}', best);
-  }
-  if (avgNativeScore < 42) {
-    return dict.insightZhSoft.replace('{watch}', watch);
-  }
-  return dict.insightZhMixed.replace('{best}', best).replace('{watch}', watch);
+  const tpl = watchItem.phrase.onsetType === 'vowel' ? dict.coachZhVowel : dict.coachZhPlosive;
+  return tpl.replace('{watch}', watch);
 }
 
-function getRefCompareInfo(avgNativeScore) {
+function computeProgressBadge(stats) {
+  const dict = t();
+  if (stats.clearCount >= stats.total) return dict.perfectHint;
+  if (!state.isDemoSet) {
+    const key = `${state.mode}:${state.selectedPackId}`;
+    const prev = state.packBests[key];
+    if (prev && typeof prev.best === 'number') {
+      if (stats.clearCount > prev.best) return dict.newBestBadge;
+      if (stats.clearCount > prev.last) {
+        return dict.prevDiffUp.replace('{diff}', String(stats.clearCount - prev.last));
+      }
+      if (stats.clearCount === prev.last) {
+        return dict.prevDiffSame.replace('{prev}', String(prev.last));
+      }
+    }
+  }
+  if (stats.clearCount === Math.max(1, stats.total - 1)) return dict.almostHint;
+  return '';
+}
+
+function recordPackBest(stats) {
+  if (state.isDemoSet) return;
+  const key = `${state.mode}:${state.selectedPackId}`;
+  const prev = state.packBests[key];
+  state.packBests[key] = {
+    best: Math.max(stats.clearCount, prev?.best ?? 0),
+    last: stats.clearCount,
+  };
+  savePackBests();
+}
+
+function getRefCompareInfo(avgNative) {
   const dict = t();
   const ref = state.referenceSet && state.referenceSet.mode === state.mode ? state.referenceSet : null;
   const isCurrentRef = ref && state.currentRunId && ref.id === state.currentRunId;
   if (!ref || isCurrentRef) return { ref, isCurrentRef, text: '' };
-
-  const delta = avgNativeScore - ref.avgNativeScore;
-  const absDiff = Math.abs(delta);
-  if (absDiff <= 6) {
-    return { ref, isCurrentRef, text: dict.refCompareSame.replace('{diff}', String(absDiff)) };
-  }
-  if (delta > 6) {
-    return { ref, isCurrentRef, text: dict.refCompareCloser.replace('{diff}', String(delta)) };
-  }
-  return { ref, isCurrentRef, text: dict.refCompareFurther.replace('{diff}', String(absDiff)) };
+  const diff = Math.abs(avgNative - ref.avgNative);
+  return { ref, isCurrentRef, text: diff <= 8 ? dict.refCompareSame : dict.refCompareDiff };
 }
 
-async function renderInlineShareCard(avgNativeScore, avgTightness, bestIndex, watchIndex, refInfo) {
+async function renderSharePoster(stats, refInfo, progressBadge) {
   const dict = t();
   const seq = ++cardRenderSeq;
-  const insight = buildInsight(avgNativeScore, state.takes[bestIndex], state.takes[watchIndex]);
-  const enrichedTakes = state.takes.map((take) => ({
-    ...take,
-    nativeScore: toNativeScore(take.result.tightnessScore),
+  const enriched = state.takes.map((take, idx) => ({
+    displayText: getDisplayText(take.phrase, state.chineseScript),
+    verdict: stats.verdicts[idx],
+    verdictLabel: verdictLabel(stats.verdicts[idx]),
+    result: take.result,
   }));
 
   const { blob, dataUrl } = await generateShareCard({
     mode: state.mode,
-    avgNativeScore,
-    avgTightness,
-    tierLabel: getTierLabel(avgNativeScore),
-    insight,
-    takes: enrichedTakes,
-    bestIndex,
-    watchIndex,
+    packTitle: getActivePackTitle(),
+    clearCount: stats.clearCount,
+    total: stats.total,
+    rank: stats.rank,
+    avgTightness: stats.avgTightness,
+    tierLabel: getTierLabel(stats.avgNative),
+    insight: buildInsight(stats),
+    takes: enriched,
+    bestIndex: stats.bestIndex,
+    watchIndex: stats.watchIndex,
+    progressBadge,
     refCompareText: refInfo.text,
     dict,
   });
@@ -438,12 +698,23 @@ async function renderInlineShareCard(avgNativeScore, avgTightness, bestIndex, wa
   el.summaryCardImg.src = dataUrl;
 }
 
+function formatReadingText(phrase) {
+  if (state.mode === 'ja') return phrase.pinyin || '';
+  const eff = effectiveReadingStyle('zh');
+  if (eff === 'both' && phrase.zhuyin && phrase.pinyin) {
+    return `${phrase.zhuyin} / ${phrase.pinyin}`;
+  }
+  if (eff === 'zhuyin') return phrase.zhuyin || phrase.pinyin || '';
+  return phrase.pinyin || '';
+}
+
 function renderSummaryView() {
   const dict = t();
   if (state.takes.length === 0) return;
 
-  const { avgNativeScore, avgTightness, bestIndex, watchIndex } = computeSummaryStats();
-  const refInfo = getRefCompareInfo(avgNativeScore);
+  const stats = computeSummaryStats();
+  const refInfo = getRefCompareInfo(stats.avgNative);
+  const progressBadge = computeProgressBadge(stats);
 
   el.labelShareAction.textContent = dict.btnShareAction;
   el.labelCopyLink.textContent = dict.btnCopyLink;
@@ -452,13 +723,12 @@ function renderSummaryView() {
   el.btnSetRef.classList.toggle('active', Boolean(refInfo.isCurrentRef));
   el.labelSetRef.textContent = refInfo.isCurrentRef ? dict.btnClearRef : dict.btnSetRef;
 
-  renderInlineShareCard(avgNativeScore, avgTightness, bestIndex, watchIndex, refInfo);
+  renderSharePoster(stats, refInfo, progressBadge);
 
   el.summaryList.innerHTML = '';
+  const eff = effectiveReadingStyle(state.mode);
   state.takes.forEach((take, idx) => {
-    const score = take.result.tightnessScore;
-    const ns = toNativeScore(score);
-    const cls = nativeScoreClass(ns);
+    const v = stats.verdicts[idx];
     const isExpanded = state.expandedIndex === idx;
 
     const card = document.createElement('div');
@@ -467,60 +737,39 @@ function renderSummaryView() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'row-btn';
-    btn.setAttribute('aria-expanded', String(isExpanded));
 
     const left = document.createElement('div');
     left.className = 'row-left';
 
-    const titleLine = document.createElement('div');
-    titleLine.className = 'row-title-line';
-
     const phraseEl = document.createElement('span');
     phraseEl.className = 'row-phrase';
-    phraseEl.textContent = take.promptText;
-    titleLine.appendChild(phraseEl);
+    phraseEl.textContent = getDisplayText(take.phrase, state.chineseScript);
+    left.appendChild(phraseEl);
 
-    if (idx === bestIndex) {
-      const badge = document.createElement('span');
-      badge.className = 'row-badge best';
-      badge.textContent = state.mode === 'ja' ? dict.summaryBestJa : dict.summaryBestZh;
-      titleLine.appendChild(badge);
-    } else if (idx === watchIndex && watchIndex !== bestIndex) {
-      const badge = document.createElement('span');
-      badge.className = 'row-badge watch';
-      badge.textContent = state.mode === 'ja' ? dict.summaryWatchJa : dict.summaryWatchZh;
-      titleLine.appendChild(badge);
+    const readingText = formatReadingText(take.phrase);
+    if (readingText) {
+      const rEl = document.createElement('span');
+      rEl.className = `row-reading${state.mode === 'zh' && eff !== 'pinyin' ? ' has-zhuyin' : ''}`;
+      rEl.textContent = readingText;
+      left.appendChild(rEl);
     }
-
-    const miniBar = document.createElement('div');
-    miniBar.className = 'row-mini-bar';
-    const miniFill = document.createElement('div');
-    miniFill.className = `row-mini-fill ${cls}`;
-    miniFill.style.width = `${Math.max(4, Math.min(100, ns))}%`;
-    miniBar.appendChild(miniFill);
-
-    left.appendChild(titleLine);
-    left.appendChild(miniBar);
 
     const right = document.createElement('div');
     right.className = 'row-right';
-    const scoreEl = document.createElement('strong');
-    scoreEl.className = `row-score ${cls}`;
-    scoreEl.textContent = `${ns}${dict.scoreUnit}`;
-    const caretEl = document.createElement('span');
-    caretEl.className = 'row-caret';
-    caretEl.innerHTML = CHEVRON_SVG;
-    right.appendChild(scoreEl);
-    right.appendChild(caretEl);
+    const vEl = document.createElement('strong');
+    vEl.className = `row-verdict ${v}`;
+    vEl.textContent = verdictLabel(v);
+    const caret = document.createElement('span');
+    caret.className = 'row-caret';
+    caret.innerHTML = CHEVRON_SVG;
+    right.append(vEl, caret);
 
-    btn.appendChild(left);
-    btn.appendChild(right);
+    btn.append(left, right);
     btn.addEventListener('click', () => {
-      state.expandedIndex = state.expandedIndex === idx ? null : idx;
+      state.expandedIndex = isExpanded ? null : idx;
       renderSummaryView();
-      renderLabMetrics();
+      if (state.labOpen) renderLabMetrics();
     });
-
     card.appendChild(btn);
 
     if (isExpanded) {
@@ -529,21 +778,8 @@ function renderSummaryView() {
 
       const refZoom =
         refInfo.ref && !refInfo.isCurrentRef
-          ? refInfo.ref.byPromptId.get(take.promptId)?.zoom || null
+          ? refInfo.ref.byPromptId.get(take.phrase.id)?.zoom || null
           : null;
-
-      const legend = document.createElement('div');
-      legend.className = 'detail-legend';
-      const curItem = document.createElement('span');
-      curItem.className = 'legend-item';
-      curItem.innerHTML = `<i class="legend-dot"></i><span>${dict.legendCurrent}</span>`;
-      legend.appendChild(curItem);
-      if (refZoom) {
-        const refItem = document.createElement('span');
-        refItem.className = 'legend-item';
-        refItem.innerHTML = `<i class="legend-dash"></i><span>${dict.legendRef}</span>`;
-        legend.appendChild(refItem);
-      }
 
       const canvasWrap = document.createElement('div');
       canvasWrap.className = 'detail-canvas-wrap';
@@ -551,33 +787,43 @@ function renderSummaryView() {
       canvas.className = 'detail-canvas';
       canvasWrap.appendChild(canvas);
 
-      const actions = document.createElement('div');
-      actions.className = 'detail-actions';
+      const refRow = document.createElement('div');
+      refRow.className = 'compare-row';
+      const refBtn = document.createElement('button');
+      refBtn.type = 'button';
+      refBtn.className = 'compare-btn ref';
+      refBtn.innerHTML = `${SPEAKER_SVG}<span>${dict.btnListenRef}</span>`;
+      refBtn.addEventListener('click', () => playReference(take.phrase, false));
+
+      const refSlowBtn = document.createElement('button');
+      refSlowBtn.type = 'button';
+      refSlowBtn.className = 'compare-btn ref slow';
+      refSlowBtn.textContent = `${dict.btnListenRef} 0.5x`;
+      refSlowBtn.addEventListener('click', () => playReference(take.phrase, true));
+      refRow.append(refBtn, refSlowBtn);
+
+      const yourRow = document.createElement('div');
+      yourRow.className = 'compare-row';
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
-      playBtn.className = 'action-btn';
-      playBtn.innerHTML = `${PLAY_SVG}<span>${dict.btnPlay}</span>`;
+      playBtn.className = 'compare-btn';
+      playBtn.innerHTML = `${PLAY_SVG}<span>${dict.btnYourVoice}</span>`;
       playBtn.addEventListener('click', () => playTake(take, 1.0));
 
       const slowBtn = document.createElement('button');
       slowBtn.type = 'button';
-      slowBtn.className = 'action-btn';
-      slowBtn.textContent = dict.btnSlow;
+      slowBtn.className = 'compare-btn slow';
+      slowBtn.textContent = `${dict.btnYourVoice} 0.5x`;
       slowBtn.addEventListener('click', () => playTake(take, 0.5));
+      yourRow.append(playBtn, slowBtn);
 
-      actions.appendChild(playBtn);
-      actions.appendChild(slowBtn);
-
-      detail.appendChild(legend);
-      detail.appendChild(canvasWrap);
-      detail.appendChild(actions);
+      detail.append(canvasWrap, refRow, yourRow);
       card.appendChild(detail);
 
       requestAnimationFrame(() => {
         drawOnsetGraph(canvas, take.result.zoom, {
-          score,
+          score: take.result.tightnessScore,
           referenceZoom: refZoom,
-          startLabel: dict.graphStartLabel,
         });
       });
     }
@@ -587,20 +833,18 @@ function renderSummaryView() {
 }
 
 function renderLabMetrics() {
-  const targetTake =
+  const target =
     state.expandedIndex !== null && state.takes[state.expandedIndex]
       ? state.takes[state.expandedIndex]
       : state.takes[state.takes.length - 1] || null;
-
-  if (!targetTake) {
+  if (!target) {
     el.metricRiseVal.textContent = '—';
     el.metricSlopeVal.textContent = '—';
     el.metricEarlyVal.textContent = '—';
     el.metricEdgeVal.textContent = '—';
     return;
   }
-
-  const { metrics } = targetTake.result;
+  const { metrics } = target.result;
   el.metricRiseVal.textContent = `${metrics.riseTimeMs.toFixed(1)} ms`;
   el.metricSlopeVal.textContent = metrics.maxAttackSlope.toFixed(3);
   el.metricEarlyVal.textContent = metrics.earlyEnergyRatio.toFixed(3);
@@ -618,11 +862,26 @@ function renderAll() {
   el.modeJa.setAttribute('aria-selected', String(state.mode === 'ja'));
   el.modeZh.classList.toggle('active', state.mode === 'zh');
   el.modeZh.setAttribute('aria-selected', String(state.mode === 'zh'));
-  el.langToggle.textContent = dict.langToggle;
-  el.errorDismiss.textContent = dict.dismissError;
 
   el.labTitle.textContent = dict.labTitle;
   el.labClose.textContent = dict.closeLabel;
+  el.uiLangLabel.textContent = dict.uiLangLabel;
+  el.uiLangJa.classList.toggle('active', state.lang === 'ja');
+  el.uiLangZh.classList.toggle('active', state.lang === 'zh-TW');
+  el.scriptLabel.textContent = dict.scriptLabel;
+  el.scriptTrad.textContent = dict.scriptTraditional;
+  el.scriptSimp.textContent = dict.scriptSimplified;
+  el.scriptTrad.classList.toggle('active', state.chineseScript === 'traditional');
+  el.scriptSimp.classList.toggle('active', state.chineseScript === 'simplified');
+  el.readingStyleGroup.classList.toggle('hidden', state.chineseScript === 'simplified');
+  el.readingStyleLabel.textContent = dict.readingStyleLabel;
+  el.readingZhuyin.textContent = dict.readingZhuyin;
+  el.readingPinyin.textContent = dict.readingPinyin;
+  el.readingBoth.textContent = dict.readingBoth;
+  el.readingZhuyin.classList.toggle('active', state.readingStyle === 'zhuyin');
+  el.readingPinyin.classList.toggle('active', state.readingStyle === 'pinyin');
+  el.readingBoth.classList.toggle('active', state.readingStyle === 'both');
+
   el.metricRiseLabel.textContent = dict.metricRise;
   el.metricSlopeLabel.textContent = dict.metricSlope;
   el.metricEarlyLabel.textContent = dict.metricEarly;
@@ -630,12 +889,11 @@ function renderAll() {
   el.calibrationLabel.textContent = dict.calibrationLabel;
   el.calibrationSlider.value = String(state.calibrationOffset);
   el.calibrationValue.textContent =
-    state.calibrationOffset > 0
-      ? `+${state.calibrationOffset}`
-      : String(state.calibrationOffset);
+    state.calibrationOffset > 0 ? `+${state.calibrationOffset}` : String(state.calibrationOffset);
   el.demoTitle.textContent = dict.demoTitle;
   el.btnDemoSoft.textContent = dict.demoSoftSet;
   el.btnDemoTight.textContent = dict.demoTightSet;
+  el.errorDismiss.textContent = dict.dismissError;
 
   const isSummary = state.phase === 'summary';
   el.sessionView.classList.toggle('hidden', isSummary);
@@ -643,6 +901,7 @@ function renderAll() {
   el.dockSession.classList.toggle('hidden', isSummary);
   el.dockSummary.classList.toggle('hidden', !isSummary);
 
+  renderPackOrProgressBar();
   renderError();
   if (isSummary) {
     renderSummaryView();
@@ -655,6 +914,7 @@ function renderAll() {
 
 async function playTake(take, rate = 1.0) {
   if (!take) return;
+  stopReferenceSpeech();
   clearError();
   try {
     await audio.playBuffer(take.samples, take.sampleRate, rate);
@@ -667,7 +927,7 @@ function reanalyzeAllTakes() {
   for (const take of state.takes) {
     const updated = analyzeOnset(take.samples, take.sampleRate, {
       calibrationOffset: state.calibrationOffset,
-      onsetType: take.onsetType || 'vowel',
+      onsetType: take.phrase.onsetType || 'vowel',
     });
     if (updated.ok) take.result = updated;
   }
@@ -676,30 +936,28 @@ function reanalyzeAllTakes() {
 
 function runDemoSet(targetMode) {
   pauseHandsFree();
+  stopReferenceSpeech();
   const sampleRate = 44100;
   state.mode = targetMode;
-  const prompts = PROMPTS[targetMode];
+  state.selectedPackId = PACKS[targetMode][0].id;
+  const phrases = PACKS[targetMode][0].phrases;
+  state.sessionPhrases = phrases;
+
   const pattern =
     targetMode === 'ja'
       ? ['jpPhrase', 'jpPlosive', 'zhPhrase', 'jpPhrase', 'naturalSoft']
       : ['zhPhrase', 'zhPlosive', 'jpPhrase', 'zhPhrase', 'tight'];
 
-  state.takes = prompts.map((p, idx) => {
+  state.takes = phrases.map((p, idx) => {
     const samples = generateSyntheticWave(pattern[idx], sampleRate);
     const result = analyzeOnset(samples, sampleRate, {
       calibrationOffset: state.calibrationOffset,
       onsetType: p.onsetType,
     });
-    return {
-      promptId: p.id,
-      onsetType: p.onsetType,
-      promptText: p.text,
-      samples,
-      sampleRate,
-      result,
-    };
+    return { phrase: p, samples, sampleRate, result };
   });
-  state.stepIndex = prompts.length;
+
+  state.stepIndex = phrases.length;
   state.phase = 'summary';
   state.isDemoSet = true;
   state.expandedIndex = null;
@@ -711,12 +969,13 @@ function runDemoSet(targetMode) {
 
 async function runHandsFreeSession() {
   if (state.sessionActive || state.phase !== 'session') return;
+  stopReferenceSpeech();
   clearError();
   audio.stopPlayback();
 
   state.sessionActive = true;
   state.micState = 'listening';
-  renderHeroIntro();
+  renderPackOrProgressBar();
   renderMicButton();
 
   try {
@@ -724,18 +983,16 @@ async function runHandsFreeSession() {
   } catch (err) {
     state.sessionActive = false;
     state.micState = 'idle';
-    renderHeroIntro();
+    renderPackOrProgressBar();
     renderMicButton();
-
     if (err?.code === 'INSECURE_CONTEXT') showError('errInsecure');
     else if (err?.code === 'MIC_DENIED') showError('errMicDenied');
     else showError('errUnsupported');
     return;
   }
 
-  const prompts = PROMPTS[state.mode];
-
-  while (state.sessionActive && state.phase === 'session' && state.stepIndex < prompts.length) {
+  const phrases = state.sessionPhrases;
+  while (state.sessionActive && state.phase === 'session' && state.stepIndex < phrases.length) {
     state.micState = 'listening';
     renderMicButton();
 
@@ -750,10 +1007,7 @@ async function runHandsFreeSession() {
       },
     });
 
-    if (!state.sessionActive || cap.status === 'aborted') {
-      break;
-    }
-
+    if (!state.sessionActive || cap.status === 'aborted') break;
     if (cap.status === 'timeout') {
       pauseHandsFree();
       showError('errTimeout');
@@ -761,48 +1015,39 @@ async function runHandsFreeSession() {
     }
 
     if (cap.status === 'captured') {
-      const currentPrompt = prompts[state.stepIndex];
+      const currentPhrase = phrases[state.stepIndex];
       const result = analyzeOnset(cap.samples, cap.sampleRate, {
         calibrationOffset: state.calibrationOffset,
-        onsetType: currentPrompt.onsetType,
+        onsetType: currentPhrase.onsetType,
       });
 
       if (!result.ok) {
-        showError('errTooQuiet');
+        showError('errNoiseOrShort');
         continue;
       }
 
       clearError();
       state.takes[state.stepIndex] = {
-        promptId: currentPrompt.id,
-        onsetType: currentPrompt.onsetType,
-        promptText: currentPrompt.text,
+        phrase: currentPhrase,
         samples: cap.samples,
         sampleRate: cap.sampleRate,
         result,
       };
 
-      const ns = toNativeScore(result.tightnessScore);
-      const cls = nativeScoreClass(ns);
-      el.stepFeedback.textContent = `${ns}${t().scoreUnit} / ${nativeScoreTag(ns)}`;
-      el.stepFeedback.className = `step-feedback ${cls}`;
-      el.promptCard.classList.remove('is-speaking');
-      el.promptCard.classList.add('advancing');
-
+      const v = verdictFromNativeScore(toNativeScore(result.tightnessScore));
+      el.stepFeedback.textContent = verdictLabel(v);
+      el.stepFeedback.className = `step-feedback ${v}`;
       state.micState = 'advancing';
+      renderPackOrProgressBar();
       renderSessionView();
       renderMicButton();
       if (state.labOpen) renderLabMetrics();
 
       const completed = await waitAdvance(AUTO_ADVANCE_MS);
       el.stepFeedback.classList.add('hidden');
-      el.promptCard.classList.remove('advancing');
+      if (!completed || !state.sessionActive) break;
 
-      if (!completed || !state.sessionActive) {
-        break;
-      }
-
-      if (state.stepIndex + 1 >= prompts.length) {
+      if (state.stepIndex + 1 >= phrases.length) {
         state.sessionActive = false;
         audio.closeSession();
         state.micState = 'idle';
@@ -810,10 +1055,13 @@ async function runHandsFreeSession() {
         state.isDemoSet = false;
         state.expandedIndex = null;
         state.currentRunId = `run-${Date.now()}`;
+        const stats = computeSummaryStats();
+        recordPackBest(stats);
         renderAll();
         break;
       } else {
         state.stepIndex += 1;
+        renderPackOrProgressBar();
         renderSessionView();
       }
     }
@@ -822,16 +1070,13 @@ async function runHandsFreeSession() {
 
 async function shareOrDownloadImage() {
   if (!latestShareBlob && !latestShareDataUrl) return;
-  const filename = `onsetlab-${state.mode}.png`;
+  const filename = `hitokoe-${state.mode}.png`;
 
   if (latestShareBlob && navigator.canShare) {
     try {
       const file = new File([latestShareBlob], filename, { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'OnsetLab',
-        });
+        await navigator.share({ files: [file], title: 'Hitokoe' });
         return;
       }
     } catch (err) {
@@ -868,34 +1113,42 @@ async function copyAppLink() {
 
 // Event bindings
 el.btnRecord.addEventListener('click', () => {
-  if (state.micState === 'idle') {
-    runHandsFreeSession();
-  } else {
-    pauseHandsFree();
-  }
+  if (state.micState === 'idle') runHandsFreeSession();
+  else pauseHandsFree();
 });
-
-el.langToggle.addEventListener('click', () => {
-  state.lang = state.lang === 'ja' ? 'zh-TW' : 'ja';
-  try {
-    localStorage.setItem(STORAGE_KEYS.lang, state.lang);
-  } catch {
-    // Ignore storage errors
-  }
-  renderAll();
-});
-
-el.errorDismiss.addEventListener('click', clearError);
 
 [el.modeJa, el.modeZh].forEach((tab) => {
   tab.addEventListener('click', () => {
     const nextMode = tab.dataset.mode;
     if (nextMode === state.mode) return;
     state.mode = nextMode;
+    state.selectedPackId = PACKS[nextMode][0].id;
+    state.sessionPhrases = PACKS[nextMode][0].phrases;
     resetSession();
   });
 });
 
+el.btnScriptToggle.addEventListener('click', () => {
+  setChineseScript(state.chineseScript === 'traditional' ? 'simplified' : 'traditional');
+});
+
+el.btnReadingToggle.addEventListener('click', () => {
+  const order = ['both', 'pinyin', 'zhuyin'];
+  const next = order[(order.indexOf(state.readingStyle) + 1) % order.length];
+  setReadingStyle(next);
+});
+
+el.btnRefPlay.addEventListener('click', () => {
+  const p = state.sessionPhrases[Math.min(state.stepIndex, state.sessionPhrases.length - 1)];
+  playReference(p, false);
+});
+
+el.btnRefSlow.addEventListener('click', () => {
+  const p = state.sessionPhrases[Math.min(state.stepIndex, state.sessionPhrases.length - 1)];
+  playReference(p, true);
+});
+
+el.errorDismiss.addEventListener('click', clearError);
 el.btnResetSession.addEventListener('click', resetSession);
 el.btnRestart.addEventListener('click', resetSession);
 
@@ -906,16 +1159,15 @@ el.btnSetRef.addEventListener('click', () => {
     renderSummaryView();
     return;
   }
-
-  const { avgNativeScore } = computeSummaryStats();
+  const stats = computeSummaryStats();
   const byPromptId = new Map();
   for (const take of state.takes) {
-    byPromptId.set(take.promptId, take.result);
+    byPromptId.set(take.phrase.id, take.result);
   }
   state.referenceSet = {
     id: state.currentRunId || `ref-${Date.now()}`,
     mode: state.mode,
-    avgNativeScore,
+    avgNative: stats.avgNative,
     byPromptId,
   };
   showToast(t().refSetToast);
@@ -931,31 +1183,29 @@ el.labModal.addEventListener('click', (e) => {
   if (e.target === el.labModal) setLabOpen(false);
 });
 
+el.uiLangJa.addEventListener('click', () => setUILanguage('ja'));
+el.uiLangZh.addEventListener('click', () => setUILanguage('zh-TW'));
+el.scriptTrad.addEventListener('click', () => setChineseScript('traditional'));
+el.scriptSimp.addEventListener('click', () => setChineseScript('simplified'));
+el.readingZhuyin.addEventListener('click', () => setReadingStyle('zhuyin'));
+el.readingPinyin.addEventListener('click', () => setReadingStyle('pinyin'));
+el.readingBoth.addEventListener('click', () => setReadingStyle('both'));
+
 el.calibrationSlider.addEventListener('input', (e) => {
   state.calibrationOffset = Math.max(-20, Math.min(20, Math.round(Number(e.target.value) || 0)));
   el.calibrationValue.textContent =
-    state.calibrationOffset > 0
-      ? `+${state.calibrationOffset}`
-      : String(state.calibrationOffset);
-  try {
-    localStorage.setItem(STORAGE_KEYS.calibration, String(state.calibrationOffset));
-  } catch {
-    // Ignore storage errors
-  }
+    state.calibrationOffset > 0 ? `+${state.calibrationOffset}` : String(state.calibrationOffset);
+  savePref(STORAGE_KEYS.calibration, state.calibrationOffset);
   reanalyzeAllTakes();
 });
 
 el.btnDemoSoft.addEventListener('click', () => runDemoSet('ja'));
 el.btnDemoTight.addEventListener('click', () => runDemoSet('zh'));
 
-let resizeTimer = null;
 window.addEventListener('resize', () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (state.phase === 'summary' && state.expandedIndex !== null) {
-      renderSummaryView();
-    }
-  }, 80);
+  if (state.phase === 'summary' && state.expandedIndex !== null) {
+    renderSummaryView();
+  }
 });
 
 renderAll();

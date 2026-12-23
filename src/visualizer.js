@@ -1,31 +1,22 @@
 /**
- * OnsetLab - High-DPI Canvas visualizer for zoomed 210ms vocal onset curves
+ * Hitokoe - High-DPI Canvas visualizer for zoomed 210ms vocal onset curves
+ * Flat warm editorial palette (sky blue JP / coral-orange ZH / warm paper).
  */
+
+const SERIF_FONT = '"Hiragino Mincho ProN", "Yu Mincho", "Songti TC", Georgia, serif';
 
 function scoreColor(score) {
-  if (score <= 45) return { stroke: '#0ea5e9', fill: 'rgba(14, 165, 233, 0.14)' }; // Soft / Sky blue
-  if (score <= 59) return { stroke: '#475569', fill: 'rgba(71, 85, 105, 0.12)' }; // Mid / Slate
-  return { stroke: '#fb6f5c', fill: 'rgba(251, 111, 92, 0.14)' }; // Tight / Bright coral
+  if (score <= 42) return { stroke: '#2fa3dd', fill: 'rgba(47, 163, 221, 0.14)' };
+  if (score <= 57) return { stroke: '#68635b', fill: 'rgba(104, 99, 91, 0.12)' };
+  return { stroke: '#ee7867', fill: 'rgba(238, 120, 103, 0.14)' };
 }
 
-/**
- * Draw zoomed vocal onset graph on a canvas element.
- *
- * @param {HTMLCanvasElement} canvas
- * @param {object | null} zoomData - result.zoom from analyzeOnset
- * @param {{
- *   score?: number,
- *   referenceZoom?: object | null,
- *   startLabel?: string,
- *   emptyLabel?: string,
- * }} [options]
- */
 export function drawOnsetGraph(canvas, zoomData, options = {}) {
   if (!canvas) return;
 
   const rect = canvas.getBoundingClientRect();
   const width = Math.max(240, Math.round(rect.width || canvas.clientWidth || 320));
-  const height = Math.max(150, Math.round(rect.height || canvas.clientHeight || 190));
+  const height = Math.max(120, Math.round(rect.height || canvas.clientHeight || 130));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
@@ -37,12 +28,11 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  const pad = { top: 24, right: 14, bottom: 28, left: 14 };
+  const pad = { top: 20, right: 14, bottom: 26, left: 14 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  // Subtle background panel
-  ctx.fillStyle = '#f8f9fb';
+  ctx.fillStyle = '#faf8f4';
   ctx.fillRect(0, 0, width, height);
 
   const startMs = -30;
@@ -55,8 +45,7 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     return pad.top + plotH - (clamped / 1.12) * plotH;
   };
 
-  // Horizontal subtle baseline guides
-  ctx.strokeStyle = '#e5e7eb';
+  ctx.strokeStyle = '#e7e2d8';
   ctx.lineWidth = 1;
   [0, 0.5, 1.0].forEach((lvl) => {
     const y = Math.round(yOfEnv(lvl)) + 0.5;
@@ -66,9 +55,8 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     ctx.stroke();
   });
 
-  // Vertical time grid lines
   const gridTicks = [-30, 0, 50, 100, 150];
-  ctx.font = '11px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang TC", sans-serif';
+  ctx.font = `400 10.5px ${SERIF_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
 
@@ -76,10 +64,10 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     const x = Math.round(xOfMs(ms)) + 0.5;
     ctx.save();
     if (ms === 0) {
-      ctx.strokeStyle = '#9ca3af';
+      ctx.strokeStyle = '#969086';
       ctx.setLineDash([3, 3]);
     } else {
-      ctx.strokeStyle = '#e5e7eb';
+      ctx.strokeStyle = '#e7e2d8';
     }
     ctx.beginPath();
     ctx.moveTo(x, pad.top);
@@ -87,46 +75,38 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = ms === 0 ? '#334155' : '#64748b';
-    const label = ms === 0 ? `0ms (${options.startLabel || '開始'})` : `${ms > 0 ? '+' : ''}${ms}ms`;
-    ctx.fillText(label, x, pad.top + plotH + 8);
+    ctx.fillStyle = ms === 0 ? '#68635b' : '#969086';
+    const label = ms === 0 ? `0ms` : `${ms > 0 ? '+' : ''}${ms}ms`;
+    ctx.fillText(label, x, pad.top + plotH + 7);
   });
 
-  if (!zoomData) {
-    // Empty placeholder wave guide
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '12px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang TC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(options.emptyLabel || 'No recording yet', width / 2, pad.top + plotH / 2);
-    return;
-  }
+  if (!zoomData) return;
 
   const palette = scoreColor(typeof options.score === 'number' ? options.score : 50);
 
-  // 1. Rise zone highlight (0ms -> riseEndMs)
   const riseStartX = xOfMs(zoomData.riseStartMs ?? 0);
   const riseEndX = xOfMs(Math.min(endMs, zoomData.riseEndMs ?? 0));
   if (riseEndX > riseStartX) {
     ctx.fillStyle = palette.fill;
     ctx.fillRect(riseStartX, pad.top, riseEndX - riseStartX, plotH);
 
-    // Millisecond pill label above the rise zone
     const labelText = `${Math.round(zoomData.riseEndMs)}ms`;
-    ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang TC", sans-serif';
+    ctx.font = `600 10px ${SERIF_FONT}`;
     const tw = ctx.measureText(labelText).width;
-    const midX = Math.max(pad.left + tw / 2 + 4, Math.min(width - pad.right - tw / 2 - 4, (riseStartX + riseEndX) / 2));
+    const midX = Math.max(
+      pad.left + tw / 2 + 4,
+      Math.min(width - pad.right - tw / 2 - 4, (riseStartX + riseEndX) / 2)
+    );
     ctx.fillStyle = palette.stroke;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(labelText, midX, pad.top - 5);
+    ctx.fillText(labelText, midX, pad.top - 4);
   }
 
-  // 2. Waveform silhouette behind main curve
   if (zoomData.waveform && zoomData.waveform.length > 0) {
     const midY = pad.top + plotH * 0.62;
     const ampH = plotH * 0.34;
-    ctx.fillStyle = 'rgba(100, 116, 139, 0.17)';
+    ctx.fillStyle = 'rgba(46, 43, 39, 0.12)';
     const n = zoomData.waveform.length;
     const stepW = Math.max(1, plotW / n);
 
@@ -135,17 +115,15 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
       const x = pad.left + (i / n) * plotW;
       const yTop = midY - pt.max * ampH;
       const yBot = midY - pt.min * ampH;
-      const h = Math.max(1, yBot - yTop);
-      ctx.fillRect(x, yTop, stepW + 0.3, h);
+      ctx.fillRect(x, yTop, stepW + 0.3, Math.max(1, yBot - yTop));
     }
   }
 
-  // 3. Reference overlay envelope (dashed line)
   if (options.referenceZoom && options.referenceZoom.envelope?.length > 1) {
     ctx.save();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(46, 43, 39, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -159,11 +137,10 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     ctx.restore();
   }
 
-  // 4. Current onset envelope curve (smooth, bold)
   if (zoomData.envelope && zoomData.envelope.length > 1) {
     ctx.save();
     ctx.strokeStyle = palette.stroke;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -175,17 +152,5 @@ export function drawOnsetGraph(canvas, zoomData, options = {}) {
     });
     ctx.stroke();
     ctx.restore();
-  }
-
-  // Marker dot at riseEndMs
-  const dotPt = zoomData.envelope?.find((p) => p.tMs >= (zoomData.riseEndMs ?? 0));
-  if (dotPt) {
-    ctx.beginPath();
-    ctx.arc(xOfMs(dotPt.tMs), yOfEnv(dotPt.value), 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = palette.stroke;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
   }
 }

@@ -6,15 +6,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>OnsetLab</title>
-    <meta name="theme-color" content="#f6f5f2" />
-    <link rel="stylesheet" href="./styles.css?v=13" />
+    <title>Hitokoe</title>
+    <meta name="theme-color" content="#faf8f4" />
+    <link rel="stylesheet" href="./styles.css?v=14" />
   </head>
   <body data-mode="ja">
     <div class="app-shell">
-      <!-- Top Header -->
+      <!-- Clean Top Bar: mode underline tabs + Settings (UI language inside Settings) -->
       <header class="top-bar">
-        <div class="mode-switcher" role="tablist" aria-label="練習モード">
+        <div class="mode-tabs" role="tablist" aria-label="練習モード">
           <button
             id="mode-ja"
             type="button"
@@ -36,23 +36,49 @@
             中国語
           </button>
         </div>
-        <div class="top-actions">
-          <button id="lang-toggle" type="button" class="pill-btn">繁體中文</button>
-          <button
-            id="lab-toggle"
-            type="button"
-            class="icon-btn"
-            aria-label="詳細・調整"
-            aria-controls="lab-modal"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
-        </div>
+        <button
+          id="lab-toggle"
+          type="button"
+          class="icon-btn"
+          aria-label="設定・調整"
+          aria-controls="lab-modal"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <circle cx="9" cy="7" r="2" fill="#faf8f4" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <circle cx="15" cy="12" r="2" fill="#faf8f4" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+            <circle cx="10" cy="17" r="2" fill="#faf8f4" />
+          </svg>
+        </button>
       </header>
+
+      <!-- Pack Strip (idle) / Progress Bar (active session) -->
+      <div id="pack-bar" class="pack-bar"></div>
+      <div id="progress-row" class="progress-row hidden">
+        <span id="progress-pack-title" class="progress-pack-title">日常</span>
+        <div id="progress-segments" class="progress-segments" aria-hidden="true">
+          <span class="seg"></span>
+          <span class="seg"></span>
+          <span class="seg"></span>
+          <span class="seg"></span>
+          <span class="seg"></span>
+        </div>
+        <span id="step-counter" class="step-counter">01 / 05</span>
+        <button
+          id="btn-reset-session"
+          type="button"
+          class="reset-icon-btn hidden"
+          aria-label="最初からやり直す"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
 
       <!-- Main Stage -->
       <main class="stage">
@@ -61,56 +87,57 @@
           <button id="error-dismiss" type="button" class="text-btn">閉じる</button>
         </div>
 
-        <!-- View A: 5-Phrase Guided Session -->
+        <!-- View A: 5-Phrase Session -->
         <section id="session-view" class="session-view">
-          <div id="hero-intro" class="hero-intro">
-            <h1 id="hero-title" class="hero-title">日本語っぽい発声？<br />中国語っぽい発声？</h1>
-            <p id="hero-sub" class="hero-sub">5つのフレーズの発声から判定します</p>
-          </div>
+          <h1 id="hero-title" class="hero-title">日本語らしい柔らかい発声か診断</h1>
 
-          <div class="progress-row">
-            <div id="progress-segments" class="progress-segments" aria-hidden="true">
-              <span class="seg"></span>
-              <span class="seg"></span>
-              <span class="seg"></span>
-              <span class="seg"></span>
-              <span class="seg"></span>
-            </div>
-            <span id="step-counter" class="step-counter">1 / 5</span>
-            <button
-              id="btn-reset-session"
-              type="button"
-              class="reset-icon-btn hidden"
-              aria-label="最初からやり直す"
-            >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                <path d="M3 3v5h5" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="prompt-stage">
-            <div id="prompt-card" class="card prompt-card">
+          <article id="prompt-card" class="phrase-card">
+            <div class="card-top-row">
               <span id="prompt-cue" class="prompt-cue">声に出して言ってください</span>
-              <p id="prompt-text" class="prompt-text">これ、おいしいね</p>
-              <p id="prompt-meta" class="prompt-meta">kore, oishii ne</p>
-              <div id="step-feedback" class="step-feedback hidden" aria-live="polite"></div>
+              <div id="zh-inline-toggles" class="zh-inline-toggles hidden">
+                <button id="btn-script-toggle" type="button" class="inline-pill">繁体字</button>
+                <button id="btn-reading-toggle" type="button" class="inline-pill accent-pill">併記</button>
+              </div>
             </div>
-          </div>
 
-          <div id="done-pills" class="done-pills hidden"></div>
+            <p id="prompt-text" class="prompt-text">これ、おいしいね</p>
+
+            <div id="reading-box" class="reading-box"></div>
+
+            <p id="prompt-meaning" class="prompt-meaning hidden"></p>
+
+            <hr class="hairline" />
+
+            <div class="card-tip-row">
+              <p id="prompt-tip" class="prompt-tip">最初の一音、息を強く弾かず軽く乗せる</p>
+              <div class="card-audio-row">
+                <button id="btn-ref-play" type="button" class="ref-btn">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                  <span id="label-ref-play">お手本</span>
+                </button>
+                <button id="btn-ref-slow" type="button" class="ref-btn ref-btn-slow">0.5x</button>
+                <div class="spacer"></div>
+                <div id="step-feedback" class="step-feedback hidden" aria-live="polite"></div>
+              </div>
+            </div>
+          </article>
+
+          <div id="step-strip" class="step-strip"></div>
         </section>
 
-        <!-- View B: Direct Result Share Card + Phrase Details -->
+        <!-- View B: Result Poster + Comparison Breakdown -->
         <section id="summary-view" class="summary-view hidden">
           <div class="result-card-preview">
-            <img id="summary-card-img" class="summary-card-img" alt="診断結果カード" />
+            <img id="summary-card-img" class="summary-card-img" alt="診断結果ポスター" />
           </div>
 
           <div class="share-row">
             <button id="btn-share-confirm" type="button" class="share-btn share-btn-primary">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
                 <polyline points="16 6 12 2 8 6" />
                 <line x1="12" y1="2" x2="12" y2="15" />
@@ -118,7 +145,7 @@
               <span id="label-share-action">画像をシェア / 保存</span>
             </button>
             <button id="btn-copy-link" type="button" class="share-btn">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
               </svg>
@@ -126,78 +153,81 @@
             </button>
           </div>
 
-          <p id="detail-section-title" class="detail-section-title">フレーズ別の詳細（タップで波形・再生）</p>
+          <button id="btn-set-ref" type="button" class="ref-register-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+            <span id="label-set-ref">お手本に登録</span>
+          </button>
+
+          <p id="detail-section-title" class="detail-section-title">聴き比べ・波形詳細</p>
           <div id="summary-list" class="summary-list"></div>
         </section>
       </main>
 
-      <!-- Bottom Thumb-Zone Dock -->
+      <!-- Centered Bottom Dock -->
       <footer class="mic-dock">
-        <!-- Session Controls -->
         <div id="dock-session" class="dock-session">
-          <div class="record-btn-wrap">
-            <div id="volume-ring" class="volume-ring" aria-hidden="true"></div>
-            <button id="btn-record" type="button" class="record-btn" data-state="idle">
-              <span class="rec-dot" aria-hidden="true"></span>
-              <span id="eq-bars" class="eq-bars" aria-hidden="true">
-                <i></i><i></i><i></i><i></i><i></i>
-              </span>
-              <svg class="mic-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                <path
-                  d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-              <span id="label-record">スタート</span>
-            </button>
+          <div id="eq-bars" class="eq-bars" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i>
           </div>
+          <button id="btn-record" type="button" class="record-btn" data-state="idle">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <svg class="mic-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+              <path
+                d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span id="label-record">スタート</span>
+          </button>
         </div>
 
-        <!-- Summary Controls -->
         <div id="dock-summary" class="dock-summary hidden">
-          <button id="btn-restart" type="button" class="dock-btn-primary">もう一度</button>
-          <button id="btn-set-ref" type="button" class="dock-btn-secondary">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
-            <span id="label-set-ref">お手本にする</span>
-          </button>
+          <button id="btn-restart" type="button" class="restart-btn">もう一度</button>
         </div>
       </footer>
 
-      <!-- Subtle Toast -->
       <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     </div>
 
-    <!-- Lab Settings Sheet Modal -->
+    <!-- Settings Sheet Modal -->
     <div id="lab-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-sheet">
         <div class="modal-head">
-          <h2 id="lab-title" class="modal-title">詳細・調整</h2>
+          <h2 id="lab-title" class="modal-title">設定・調整</h2>
           <button id="lab-close" type="button" class="text-btn">閉じる</button>
         </div>
 
-        <div class="metrics-grid">
-          <div class="metric-tile">
-            <span id="metric-rise-label" class="metric-name">立ち上がり時間</span>
-            <strong id="metric-rise-val" class="metric-val">—</strong>
-          </div>
-          <div class="metric-tile">
-            <span id="metric-slope-label" class="metric-name">最大上昇スピード</span>
-            <strong id="metric-slope-val" class="metric-val">—</strong>
-          </div>
-          <div class="metric-tile">
-            <span id="metric-early-label" class="metric-name">冒頭エネルギー比</span>
-            <strong id="metric-early-val" class="metric-val">—</strong>
-          </div>
-          <div class="metric-tile">
-            <span id="metric-edge-label" class="metric-name">喉のエッジ度</span>
-            <strong id="metric-edge-val" class="metric-val">—</strong>
+        <div class="setting-group">
+          <span id="ui-lang-label" class="setting-label">表示言語</span>
+          <div class="segmented">
+            <button id="ui-lang-ja" type="button" class="seg-btn active">日本語</button>
+            <button id="ui-lang-zh" type="button" class="seg-btn">繁體中文</button>
           </div>
         </div>
+
+        <div class="setting-group">
+          <span id="script-label" class="setting-label">中国語の表記</span>
+          <div class="segmented">
+            <button id="script-trad" type="button" class="seg-btn active">繁体字</button>
+            <button id="script-simp" type="button" class="seg-btn">簡体字</button>
+          </div>
+        </div>
+
+        <div id="reading-style-group" class="setting-group">
+          <span id="reading-style-label" class="setting-label">台湾華語の読み表示</span>
+          <div class="segmented segmented-3">
+            <button id="reading-zhuyin" type="button" class="seg-btn">注音</button>
+            <button id="reading-pinyin" type="button" class="seg-btn">ピンイン</button>
+            <button id="reading-both" type="button" class="seg-btn active">併記</button>
+          </div>
+        </div>
+
+        <hr class="hairline" />
 
         <div class="calibration-block">
           <div class="calibration-head">
@@ -215,16 +245,39 @@
           />
         </div>
 
+        <hr class="hairline" />
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span id="metric-rise-label" class="metric-name">立ち上がり時間</span>
+            <strong id="metric-rise-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-slope-label" class="metric-name">最大上昇スピード</span>
+            <strong id="metric-slope-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-early-label" class="metric-name">冒頭エネルギー比</span>
+            <strong id="metric-early-val" class="metric-val">—</strong>
+          </div>
+          <div class="metric-tile">
+            <span id="metric-edge-label" class="metric-name">高域エッジ差</span>
+            <strong id="metric-edge-val" class="metric-val">—</strong>
+          </div>
+        </div>
+
+        <hr class="hairline" />
+
         <div class="demo-block">
           <p id="demo-title" class="demo-title">デモ結果を見る</p>
           <div class="demo-buttons">
-            <button id="btn-demo-soft" type="button" class="demo-btn">日本語 5問デモ</button>
-            <button id="btn-demo-tight" type="button" class="demo-btn">中国語 5問デモ</button>
+            <button id="btn-demo-soft" type="button" class="demo-btn demo-ja">日本語 5問デモ</button>
+            <button id="btn-demo-tight" type="button" class="demo-btn demo-zh">中国語 5問デモ</button>
           </div>
         </div>
       </div>
     </div>
 
-    <script type="module" src="./src/app.js?v=13"></script>
+    <script type="module" src="./src/app.js?v=14"></script>
   </body>
 </html>

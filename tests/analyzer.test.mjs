@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeOnset, generateSyntheticWave } from '../src/analyzer.js';
+import {
+  analyzeOnset,
+  generateSyntheticWave,
+  rankFromResult,
+  verdictFromNativeScore,
+} from '../src/analyzer.js';
 
 const SAMPLE_RATE = 44100;
 
@@ -260,4 +265,31 @@ test('whole-phrase amplitude scaling and leading silence invariance (within 3 po
       `${kind} +600ms drift: ${p600.tightnessScore} vs ${baseRes.tightnessScore}`
     );
   }
+});
+
+test('ultra-short click and pure unvoiced noise are rejected', () => {
+  const click = new Float32Array(SAMPLE_RATE);
+  for (let i = 0; i < Math.floor(SAMPLE_RATE * 0.04); i++) {
+    click[Math.floor(SAMPLE_RATE * 0.2) + i] = Math.sin((2 * Math.PI * 400 * i) / SAMPLE_RATE) * 0.5;
+  }
+  assert.deepEqual(analyzeOnset(click, SAMPLE_RATE), { ok: false, reason: 'too_quiet' });
+
+  let seed = 12345;
+  const noise = new Float32Array(SAMPLE_RATE);
+  for (let i = 0; i < noise.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    noise[i] = ((seed >>> 16) / 32768 - 1) * 0.25;
+  }
+  assert.deepEqual(analyzeOnset(noise, SAMPLE_RATE), { ok: false, reason: 'too_quiet' });
+});
+
+test('verdict and rank thresholds match iOS Hitokoe', () => {
+  assert.equal(verdictFromNativeScore(60), 'clear');
+  assert.equal(verdictFromNativeScore(50), 'close');
+  assert.equal(verdictFromNativeScore(30), 'habit');
+
+  assert.equal(rankFromResult(5, 5, 75), 'S');
+  assert.equal(rankFromResult(4, 5, 65), 'A');
+  assert.equal(rankFromResult(2, 5, 50), 'B');
+  assert.equal(rankFromResult(0, 5, 30), 'C');
 });

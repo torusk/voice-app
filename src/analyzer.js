@@ -347,6 +347,20 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
     return { ok: false, reason: 'too_quiet' };
   }
 
+  // Reject ultra-short clicks/coughs and pure unvoiced broadband noise
+  const activeVoiceThresh = Math.max(noiseFloor * 2.5, peakRms * 0.12);
+  let activeVoiceFrames = 0;
+  let voicedFrames = 0;
+  for (let i = 0; i < env.length; i++) {
+    if (env[i] >= activeVoiceThresh) {
+      activeVoiceFrames++;
+      if (zcr[i] < 0.24) voicedFrames++;
+    }
+  }
+  if (activeVoiceFrames * DEFAULTS.hopMs < 160 || voicedFrames < 12) {
+    return { ok: false, reason: 'too_quiet' };
+  }
+
   // First sustained voiced/energetic region (>= 30ms)
   const burstThreshold = Math.max(noiseFloor * 3.8, peakRms * 0.20);
   const minSustainHops = Math.max(1, Math.round(DEFAULTS.sustainMs / DEFAULTS.hopMs));
@@ -608,6 +622,20 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
     onsetSample: zoom.onsetSample,
     sampleRate,
   };
+}
+
+export function verdictFromNativeScore(nativeScore) {
+  if (nativeScore >= 58) return 'clear';
+  if (nativeScore >= 42) return 'close';
+  return 'habit';
+}
+
+export function rankFromResult(clearCount, total, avgNative) {
+  if (!total || total <= 0) return 'C';
+  if (clearCount >= total) return 'S';
+  if (clearCount >= Math.max(1, total - 1) || (clearCount === 3 && avgNative >= 66)) return 'A';
+  if (clearCount >= 2) return 'B';
+  return 'C';
 }
 
 function createRng(seed) {

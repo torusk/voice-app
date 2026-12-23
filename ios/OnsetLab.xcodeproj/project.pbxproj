@@ -1,0 +1,323 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* OnsetLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* OnsetLabApp.swift */; };
+		A10000000000000000000002 /* AppModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AppModels.swift */; };
+		A10000000000000000000003 /* PhraseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* PhraseCatalog.swift */; };
+		A10000000000000000000004 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* Localization.swift */; };
+		A10000000000000000000005 /* OnsetAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* OnsetAnalyzer.swift */; };
+		A10000000000000000000006 /* AudioSessionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* AudioSessionEngine.swift */; };
+		A10000000000000000000007 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* AppStore.swift */; };
+		A10000000000000000000008 /* EditorialTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* EditorialTheme.swift */; };
+		A10000000000000000000009 /* OnsetWaveformView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* OnsetWaveformView.swift */; };
+		A10000000000000000000010 /* SharePosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* SharePosterView.swift */; };
+		A10000000000000000000011 /* SettingsSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* SettingsSheetView.swift */; };
+		A10000000000000000000012 /* DiagnosisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* DiagnosisView.swift */; };
+		A10000000000000000000013 /* PracticeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* PracticeView.swift */; };
+		A10000000000000000000014 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* HistoryView.swift */; };
+		A10000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000000 /* OnsetLab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OnsetLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000001 /* OnsetLabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnsetLabApp.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* AppModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModels.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* PhraseCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseCatalog.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* OnsetAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnsetAnalyzer.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* AudioSessionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionEngine.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* EditorialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorialTheme.swift; sourceTree = "<group>"; };
+		B10000000000000000000009 /* OnsetWaveformView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnsetWaveformView.swift; sourceTree = "<group>"; };
+		B10000000000000000000010 /* SharePosterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePosterView.swift; sourceTree = "<group>"; };
+		B10000000000000000000011 /* SettingsSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheetView.swift; sourceTree = "<group>"; };
+		B10000000000000000000012 /* DiagnosisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosisView.swift; sourceTree = "<group>"; };
+		B10000000000000000000013 /* PracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeView.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		B10000000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C10000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D10000000000000000000000 = {
+			isa = PBXGroup;
+			children = (
+				D10000000000000000000001 /* OnsetLab */,
+				D10000000000000000000099 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D10000000000000000000001 /* OnsetLab */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000001 /* OnsetLabApp.swift */,
+				D10000000000000000000002 /* Models */,
+				D10000000000000000000003 /* Engine */,
+				D10000000000000000000004 /* Store */,
+				D10000000000000000000005 /* Views */,
+				B10000000000000000000015 /* Assets.xcassets */,
+				B10000000000000000000016 /* Info.plist */,
+			);
+			path = OnsetLab;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000002 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000002 /* AppModels.swift */,
+				B10000000000000000000003 /* PhraseCatalog.swift */,
+				B10000000000000000000004 /* Localization.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000003 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000005 /* OnsetAnalyzer.swift */,
+				B10000000000000000000006 /* AudioSessionEngine.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000004 /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000007 /* AppStore.swift */,
+			);
+			path = Store;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000005 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000008 /* EditorialTheme.swift */,
+				B10000000000000000000009 /* OnsetWaveformView.swift */,
+				B10000000000000000000010 /* SharePosterView.swift */,
+				B10000000000000000000011 /* SettingsSheetView.swift */,
+				B10000000000000000000012 /* DiagnosisView.swift */,
+				B10000000000000000000013 /* PracticeView.swift */,
+				B10000000000000000000014 /* HistoryView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000099 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000000 /* OnsetLab.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000000000000000000001 /* OnsetLab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000002 /* Build configuration list for PBXNativeTarget "OnsetLab" */;
+			buildPhases = (
+				E20000000000000000000001 /* Sources */,
+				C10000000000000000000001 /* Frameworks */,
+				E30000000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OnsetLab;
+			productName = OnsetLab;
+			productReference = B10000000000000000000000 /* OnsetLab.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXProject "OnsetLab" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ja;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ja,
+				"zh-Hant",
+				Base,
+			);
+			mainGroup = D10000000000000000000000;
+			productRefGroup = D10000000000000000000099 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E10000000000000000000001 /* OnsetLab */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E30000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000015 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E20000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* OnsetLabApp.swift in Sources */,
+				A10000000000000000000002 /* AppModels.swift in Sources */,
+				A10000000000000000000003 /* PhraseCatalog.swift in Sources */,
+				A10000000000000000000004 /* Localization.swift in Sources */,
+				A10000000000000000000005 /* OnsetAnalyzer.swift in Sources */,
+				A10000000000000000000006 /* AudioSessionEngine.swift in Sources */,
+				A10000000000000000000007 /* AppStore.swift in Sources */,
+				A10000000000000000000008 /* EditorialTheme.swift in Sources */,
+				A10000000000000000000009 /* OnsetWaveformView.swift in Sources */,
+				A10000000000000000000010 /* SharePosterView.swift in Sources */,
+				A10000000000000000000011 /* SettingsSheetView.swift in Sources */,
+				A10000000000000000000012 /* DiagnosisView.swift in Sources */,
+				A10000000000000000000013 /* PracticeView.swift in Sources */,
+				A10000000000000000000014 /* HistoryView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F20000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F20000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F20000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OnsetLab/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.torusk.onsetlab;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F20000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OnsetLab/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.torusk.onsetlab;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F10000000000000000000001 /* Build configuration list for PBXProject "OnsetLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000001 /* Debug */,
+				F20000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000002 /* Build configuration list for PBXNativeTarget "OnsetLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000003 /* Debug */,
+				F20000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = E00000000000000000000001 /* Project object */;
+}
