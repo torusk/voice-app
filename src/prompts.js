@@ -1,5 +1,5 @@
 /**
- * OnsetLab - Research-backed high-contrast phrase sets for Japanese & Taiwanese Mandarin
+ * OnsetLab - Natural everyday conversational phrase sets for Japanese & Taiwanese Mandarin
  *
  * Targets the 5 sharpest onset divergence points between Japanese and Mandarin speakers:
  *   1. k  (voiceless velar plosive / aspiration)
@@ -7,9 +7,6 @@
  *   3. p  (voiceless bilabial plosive / aspiration)
  *   4. ch (affricate / retroflex aspiration)
  *   5. vowel (glottal onset tightness)
- *
- * Japanese uses head-high / natural polite phrases where Mandarin aspiration/tension shows clearly.
- * Mandarin uses natural 4-5 char Taiwanese phrases with Tone 1 / Tone 4 aspirated & vowel onsets.
  */
 
 export const PROMPTS = {
@@ -18,41 +15,41 @@ export const PROMPTS = {
       id: 'ja-k',
       group: 'か行',
       onsetType: 'plosive',
-      text: 'コーヒー飲みますか',
-      reading: 'kōhī nomimasu ka',
-      meaningZhTw: '要喝咖啡嗎',
+      text: 'これ、おいしいね',
+      reading: 'kore, oishii ne',
+      meaningZhTw: '這個很好吃耶',
     },
     {
       id: 'ja-t',
       group: 'た行',
       onsetType: 'plosive',
-      text: 'たぶん大丈夫です',
-      reading: 'tabun daijōbu desu',
-      meaningZhTw: '大概沒問題',
+      text: 'たしかにそうだね',
+      reading: 'tashika ni sō da ne',
+      meaningZhTw: '確實是這樣耶',
     },
     {
       id: 'ja-p',
       group: 'ぱ行',
       onsetType: 'plosive',
-      text: 'パン食べましたか',
-      reading: 'pan tabemashita ka',
-      meaningZhTw: '吃麵包了嗎',
+      text: 'ぴったりだね',
+      reading: 'pittari da ne',
+      meaningZhTw: '剛剛好耶',
     },
     {
       id: 'ja-ch',
       group: 'ち行',
       onsetType: 'plosive',
-      text: 'ちょっと待ってください',
-      reading: 'chotto matte kudasai',
-      meaningZhTw: '請等一下',
+      text: 'ちょっと待ってね',
+      reading: 'chotto matte ne',
+      meaningZhTw: '等我一下喔',
     },
     {
       id: 'ja-v',
       group: '母音',
       onsetType: 'vowel',
-      text: 'ありがとうございます',
-      reading: 'arigatō gozaimasu',
-      meaningZhTw: '非常謝謝',
+      text: 'ありがとう、助かった',
+      reading: 'arigatō, tasukatta',
+      meaningZhTw: '謝謝，幫大忙了',
     },
   ],
   zh: [
@@ -60,25 +57,25 @@ export const PROMPTS = {
       id: 'zh-k',
       group: 'k',
       onsetType: 'plosive',
-      text: '看電影好嗎',
-      reading: 'kàn diànyǐng hǎo ma',
-      meaningJa: '映画見ない？',
+      text: '看你想吃什麼',
+      reading: 'kàn nǐ xiǎng chī shénme',
+      meaningJa: '何食べたい？',
     },
     {
       id: 'zh-t',
       group: 't',
       onsetType: 'plosive',
-      text: '太貴了吧',
-      reading: 'tài guì le ba',
-      meaningJa: '高すぎでしょ',
+      text: '天氣真好',
+      reading: 'tiānqì zhēn hǎo',
+      meaningJa: 'いい天気だね',
     },
     {
       id: 'zh-p',
       group: 'p',
       onsetType: 'plosive',
-      text: '拍張照吧',
-      reading: 'pāi zhāng zhào ba',
-      meaningJa: '写真撮ろうよ',
+      text: '平常都做什麼',
+      reading: 'píngcháng dōu zuò shénme',
+      meaningJa: '普段なにしてるの？',
     },
     {
       id: 'zh-ch',
@@ -92,9 +89,9 @@ export const PROMPTS = {
       id: 'zh-v',
       group: '母音',
       onsetType: 'vowel',
-      text: '餓死了啦',
-      reading: 'è sǐ le la',
-      meaningJa: 'お腹ペコペコ',
+      text: '愛喝咖啡嗎',
+      reading: 'ài hē kāfēi ma',
+      meaningJa: 'コーヒー好き？',
     },
   ],
 };

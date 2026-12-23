@@ -2,12 +2,12 @@
  * OnsetLab - Hands-free 5-phrase guided session, zero-emoji SVG UI & direct share card
  */
 
-import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=11';
-import { AudioEngine } from './audio.js?v=11';
-import { I18N } from './i18n.js?v=11';
-import { PROMPTS } from './prompts.js?v=11';
-import { generateShareCard } from './shareCard.js?v=11';
-import { drawOnsetGraph } from './visualizer.js?v=11';
+import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=12';
+import { AudioEngine } from './audio.js?v=12';
+import { I18N } from './i18n.js?v=12';
+import { PROMPTS } from './prompts.js?v=12';
+import { generateShareCard } from './shareCard.js?v=12';
+import { drawOnsetGraph } from './visualizer.js?v=12';
 
 const STORAGE_KEYS = {
   lang: 'onsetlab_lang',

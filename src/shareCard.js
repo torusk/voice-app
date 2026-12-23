@@ -23,8 +23,8 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function colorForNativeScore(nativeScore, mode) {
-  const targetColor = mode === 'ja' ? '#0d9488' : '#dc4f44';
-  const otherColor = mode === 'ja' ? '#dc4f44' : '#0d9488';
+  const targetColor = mode === 'ja' ? '#0ea5e9' : '#dc4f44';
+  const otherColor = mode === 'ja' ? '#dc4f44' : '#0ea5e9';
   if (nativeScore >= 55) return targetColor;
   if (nativeScore >= 38) return '#475569';
   return otherColor;
@@ -85,8 +85,8 @@ export async function generateShareCard(payload) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const accent = mode === 'ja' ? '#0d9488' : '#dc4f44';
-  const accentSoft = mode === 'ja' ? 'rgba(13, 148, 136, 0.13)' : 'rgba(220, 79, 68, 0.12)';
+  const accent = mode === 'ja' ? '#0ea5e9' : '#dc4f44';
+  const accentSoft = mode === 'ja' ? 'rgba(14, 165, 233, 0.13)' : 'rgba(220, 79, 68, 0.12)';
   const heroColor = colorForNativeScore(avgNativeScore, mode);
 
   // Outer warm background
