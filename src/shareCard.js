@@ -205,11 +205,11 @@ export async function generateShareCard(payload) {
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
 
-  // 4. 5-Phrase Breakdown Rows (native likeness % bar)
-  let rowY = meterY + 66;
-  const rowH = 68;
-  const barX = innerX + 382;
-  const barW = innerW - 498;
+  // 4. 5-Phrase Breakdown Rows (native likeness % bar, safe wrapping for long JP phrases)
+  let rowY = meterY + 64;
+  const rowH = 72;
+  const barX = innerX + 410;
+  const barW = innerW - 526;
 
   takes.forEach((take, idx) => {
     const ns = take.nativeScore;
@@ -221,14 +221,13 @@ export async function generateShareCard(payload) {
       ctx.fillRect(innerX, rowY, innerW, 2);
     }
 
+    const isHighlighted = idx === bestIndex || (idx === watchIndex && watchIndex !== bestIndex);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#1f2937';
-    ctx.font = `700 28px ${FONT_STACK}`;
-    ctx.fillText(take.promptText, innerX, cyRow);
+    ctx.font = `700 26px ${FONT_STACK}`;
+    const textW = ctx.measureText(take.promptText).width;
 
-    if (idx === bestIndex || (idx === watchIndex && watchIndex !== bestIndex)) {
-      const textW = ctx.measureText(take.promptText).width;
+    if (isHighlighted) {
       const bText =
         idx === bestIndex
           ? mode === 'ja'
@@ -237,17 +236,41 @@ export async function generateShareCard(payload) {
           : mode === 'ja'
             ? dict.summaryWatchJa
             : dict.summaryWatchZh;
-      ctx.font = `700 16px ${FONT_STACK}`;
+      ctx.font = `700 15px ${FONT_STACK}`;
       const bw = ctx.measureText(bText).width + 18;
-      const bx = innerX + textW + 12;
-      if (bx + bw <= barX - 14) {
-        roundRect(ctx, bx, cyRow - 14, bw, 28, 14);
+      const inlineX = innerX + textW + 12;
+
+      if (inlineX + bw <= barX - 14) {
+        // Short phrase: draw phrase and badge inline
+        ctx.fillStyle = '#1f2937';
+        ctx.font = `700 26px ${FONT_STACK}`;
+        ctx.fillText(take.promptText, innerX, cyRow);
+
+        roundRect(ctx, inlineX, cyRow - 13, bw, 26, 13);
         ctx.fillStyle = idx === bestIndex ? accentSoft : '#f2f1ed';
         ctx.fill();
         ctx.fillStyle = idx === bestIndex ? accent : '#4b5563';
+        ctx.font = `700 15px ${FONT_STACK}`;
         ctx.textAlign = 'center';
-        ctx.fillText(bText, bx + bw / 2, cyRow + 1);
+        ctx.fillText(bText, inlineX + bw / 2, cyRow + 1);
+      } else {
+        // Long phrase: stack badge cleanly below phrase so it is always visible
+        ctx.fillStyle = '#1f2937';
+        ctx.font = `700 25px ${FONT_STACK}`;
+        ctx.fillText(take.promptText, innerX, cyRow - 12);
+
+        roundRect(ctx, innerX, cyRow + 4, bw, 23, 11.5);
+        ctx.fillStyle = idx === bestIndex ? accentSoft : '#f2f1ed';
+        ctx.fill();
+        ctx.fillStyle = idx === bestIndex ? accent : '#4b5563';
+        ctx.font = `700 14px ${FONT_STACK}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(bText, innerX + bw / 2, cyRow + 16);
       }
+    } else {
+      ctx.fillStyle = '#1f2937';
+      ctx.font = `700 26px ${FONT_STACK}`;
+      ctx.fillText(take.promptText, innerX, cyRow);
     }
 
     roundRect(ctx, barX, cyRow - 8, barW, 16, 8);
@@ -269,8 +292,8 @@ export async function generateShareCard(payload) {
 
   // 5. Representative Onset Curve Box (jargon-free caption)
   const curveTake = takes[bestIndex] || takes[0];
-  const boxY = rowY + 24;
-  const boxH = 148;
+  const boxY = rowY + 20;
+  const boxH = 140;
   roundRect(ctx, innerX, boxY, innerW, boxH, 20);
   ctx.fillStyle = '#f8f9fb';
   ctx.fill();
