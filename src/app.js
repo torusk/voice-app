@@ -2,12 +2,12 @@
  * OnsetLab - Hands-free 5-phrase guided session, zero-emoji SVG UI & direct share card
  */
 
-import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=9';
-import { AudioEngine } from './audio.js?v=9';
-import { I18N } from './i18n.js?v=9';
-import { PROMPTS } from './prompts.js?v=9';
-import { generateShareCard } from './shareCard.js?v=9';
-import { drawOnsetGraph } from './visualizer.js?v=9';
+import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=10';
+import { AudioEngine } from './audio.js?v=10';
+import { I18N } from './i18n.js?v=10';
+import { PROMPTS } from './prompts.js?v=10';
+import { generateShareCard } from './shareCard.js?v=10';
+import { drawOnsetGraph } from './visualizer.js?v=10';
 
 const STORAGE_KEYS = {
   lang: 'onsetlab_lang',
@@ -134,24 +134,40 @@ function t() {
   return I18N[state.lang] || I18N.ja;
 }
 
-function scoreClass(score) {
-  if (score <= 45) return 'soft';
-  if (score <= 59) return 'mid';
-  return 'tight';
+function toNativeScore(tightnessScore, mode = state.mode) {
+  return mode === 'ja' ? Math.max(0, Math.min(100, 100 - tightnessScore)) : tightnessScore;
 }
 
-function scoreTag(score) {
-  const dict = t();
-  if (score <= 45) return dict.tagSoft;
-  if (score <= 59) return dict.tagMid;
-  return dict.tagTight;
+function nativeScoreClass(nativeScore) {
+  if (nativeScore >= 55) return 'good';
+  if (nativeScore >= 38) return 'mid';
+  return 'other';
 }
 
-function getTypeLabel(avgScore) {
+function nativeScoreTag(nativeScore) {
   const dict = t();
-  if (avgScore <= 45) return dict.typeSoft;
-  if (avgScore <= 59) return dict.typeBalanced;
-  return dict.typeTight;
+  if (state.mode === 'ja') {
+    if (nativeScore >= 55) return dict.tagJaHigh;
+    if (nativeScore >= 38) return dict.tagJaMid;
+    return dict.tagJaLow;
+  }
+  if (nativeScore >= 55) return dict.tagZhHigh;
+  if (nativeScore >= 38) return dict.tagZhMid;
+  return dict.tagZhLow;
+}
+
+function getTierLabel(avgNativeScore) {
+  const dict = t();
+  if (state.mode === 'ja') {
+    if (avgNativeScore >= 78) return dict.tierJaNative;
+    if (avgNativeScore >= 55) return dict.tierJaNatural;
+    if (avgNativeScore >= 38) return dict.tierJaMid;
+    return dict.tierJaOther;
+  }
+  if (avgNativeScore >= 75) return dict.tierZhNative;
+  if (avgNativeScore >= 55) return dict.tierZhNatural;
+  if (avgNativeScore >= 38) return dict.tierZhMid;
+  return dict.tierZhOther;
 }
 
 function getPromptMeta(item) {
@@ -320,12 +336,13 @@ function renderSessionView() {
     el.donePills.classList.remove('hidden');
     el.donePills.innerHTML = '';
     for (const take of state.takes) {
+      const ns = toNativeScore(take.result.tightnessScore);
       const pill = document.createElement('span');
       pill.className = 'done-pill';
       const label = document.createTextNode(`${take.promptText} `);
       const num = document.createElement('strong');
-      num.className = scoreClass(take.result.tightnessScore);
-      num.textContent = String(take.result.tightnessScore);
+      num.className = nativeScoreClass(ns);
+      num.textContent = `${ns}${dict.scoreUnit}`;
       pill.appendChild(label);
       pill.appendChild(num);
       el.donePills.appendChild(pill);
@@ -334,88 +351,81 @@ function renderSessionView() {
 }
 
 function computeSummaryStats() {
-  const scores = state.takes.map((item) => item.result.tightnessScore);
-  const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  const tightnessScores = state.takes.map((item) => item.result.tightnessScore);
+  const avgTightness = Math.round(
+    tightnessScores.reduce((a, b) => a + b, 0) / tightnessScores.length
+  );
+  const nativeScores = tightnessScores.map((s) => toNativeScore(s));
+  const avgNativeScore = Math.round(nativeScores.reduce((a, b) => a + b, 0) / nativeScores.length);
 
   let bestIndex = 0;
   let watchIndex = 0;
-
-  if (state.mode === 'ja') {
-    for (let i = 1; i < state.takes.length; i++) {
-      if (state.takes[i].result.tightnessScore < state.takes[bestIndex].result.tightnessScore) {
-        bestIndex = i;
-      }
-      if (state.takes[i].result.tightnessScore > state.takes[watchIndex].result.tightnessScore) {
-        watchIndex = i;
-      }
-    }
-  } else {
-    for (let i = 1; i < state.takes.length; i++) {
-      if (state.takes[i].result.tightnessScore > state.takes[bestIndex].result.tightnessScore) {
-        bestIndex = i;
-      }
-      if (state.takes[i].result.tightnessScore < state.takes[watchIndex].result.tightnessScore) {
-        watchIndex = i;
-      }
-    }
+  for (let i = 1; i < nativeScores.length; i++) {
+    if (nativeScores[i] > nativeScores[bestIndex]) bestIndex = i;
+    if (nativeScores[i] < nativeScores[watchIndex]) watchIndex = i;
   }
 
-  return { avgScore, bestIndex, watchIndex };
+  return { avgNativeScore, avgTightness, bestIndex, watchIndex };
 }
 
-function buildInsight(avgScore, bestTake, watchTake) {
+function buildInsight(avgNativeScore, bestTake, watchTake) {
   const dict = t();
   const best = bestTake.promptText;
   const watch = watchTake.promptText;
-  const watchScore = watchTake.result.tightnessScore;
+  const watchNative = toNativeScore(watchTake.result.tightnessScore);
 
   if (state.mode === 'ja') {
-    if (avgScore <= 45 && watchScore <= 52) {
+    if (avgNativeScore >= 55 && watchNative >= 48) {
       return dict.insightJaGood.replace('{best}', best);
     }
-    if (avgScore >= 60) {
+    if (avgNativeScore < 42) {
       return dict.insightJaTight.replace('{watch}', watch);
     }
     return dict.insightJaMixed.replace('{best}', best).replace('{watch}', watch);
   }
 
-  if (avgScore >= 55 && watchScore >= 48) {
+  if (avgNativeScore >= 55 && watchNative >= 48) {
     return dict.insightZhGood.replace('{best}', best);
   }
-  if (avgScore <= 40) {
+  if (avgNativeScore < 42) {
     return dict.insightZhSoft.replace('{watch}', watch);
   }
   return dict.insightZhMixed.replace('{best}', best).replace('{watch}', watch);
 }
 
-function getRefCompareInfo(avgScore) {
+function getRefCompareInfo(avgNativeScore) {
   const dict = t();
   const ref = state.referenceSet && state.referenceSet.mode === state.mode ? state.referenceSet : null;
   const isCurrentRef = ref && state.currentRunId && ref.id === state.currentRunId;
   if (!ref || isCurrentRef) return { ref, isCurrentRef, text: '' };
 
-  const delta = avgScore - ref.avgScore;
+  const delta = avgNativeScore - ref.avgNativeScore;
   const absDiff = Math.abs(delta);
   if (absDiff <= 6) {
     return { ref, isCurrentRef, text: dict.refCompareSame.replace('{diff}', String(absDiff)) };
   }
   if (delta > 6) {
-    return { ref, isCurrentRef, text: dict.refCompareTighter.replace('{diff}', String(delta)) };
+    return { ref, isCurrentRef, text: dict.refCompareCloser.replace('{diff}', String(delta)) };
   }
-  return { ref, isCurrentRef, text: dict.refCompareSofter.replace('{diff}', String(absDiff)) };
+  return { ref, isCurrentRef, text: dict.refCompareFurther.replace('{diff}', String(absDiff)) };
 }
 
-async function renderInlineShareCard(avgScore, bestIndex, watchIndex, refInfo) {
+async function renderInlineShareCard(avgNativeScore, avgTightness, bestIndex, watchIndex, refInfo) {
   const dict = t();
   const seq = ++cardRenderSeq;
-  const insight = buildInsight(avgScore, state.takes[bestIndex], state.takes[watchIndex]);
+  const insight = buildInsight(avgNativeScore, state.takes[bestIndex], state.takes[watchIndex]);
+  const enrichedTakes = state.takes.map((take) => ({
+    ...take,
+    nativeScore: toNativeScore(take.result.tightnessScore),
+  }));
 
   const { blob, dataUrl } = await generateShareCard({
     mode: state.mode,
-    avgScore,
-    typeLabel: getTypeLabel(avgScore),
+    avgNativeScore,
+    avgTightness,
+    tierLabel: getTierLabel(avgNativeScore),
     insight,
-    takes: state.takes,
+    takes: enrichedTakes,
     bestIndex,
     watchIndex,
     refCompareText: refInfo.text,
@@ -432,8 +442,8 @@ function renderSummaryView() {
   const dict = t();
   if (state.takes.length === 0) return;
 
-  const { avgScore, bestIndex, watchIndex } = computeSummaryStats();
-  const refInfo = getRefCompareInfo(avgScore);
+  const { avgNativeScore, avgTightness, bestIndex, watchIndex } = computeSummaryStats();
+  const refInfo = getRefCompareInfo(avgNativeScore);
 
   el.labelShareAction.textContent = dict.btnShareAction;
   el.labelCopyLink.textContent = dict.btnCopyLink;
@@ -442,14 +452,13 @@ function renderSummaryView() {
   el.btnSetRef.classList.toggle('active', Boolean(refInfo.isCurrentRef));
   el.labelSetRef.textContent = refInfo.isCurrentRef ? dict.btnClearRef : dict.btnSetRef;
 
-  // Generate & show shareable 1-image result card directly on the screen
-  renderInlineShareCard(avgScore, bestIndex, watchIndex, refInfo);
+  renderInlineShareCard(avgNativeScore, avgTightness, bestIndex, watchIndex, refInfo);
 
-  // Render collapsible 5-phrase detail rows
   el.summaryList.innerHTML = '';
   state.takes.forEach((take, idx) => {
     const score = take.result.tightnessScore;
-    const cls = scoreClass(score);
+    const ns = toNativeScore(score);
+    const cls = nativeScoreClass(ns);
     const isExpanded = state.expandedIndex === idx;
 
     const card = document.createElement('div');
@@ -487,7 +496,7 @@ function renderSummaryView() {
     miniBar.className = 'row-mini-bar';
     const miniFill = document.createElement('div');
     miniFill.className = `row-mini-fill ${cls}`;
-    miniFill.style.width = `${Math.max(4, Math.min(100, score))}%`;
+    miniFill.style.width = `${Math.max(4, Math.min(100, ns))}%`;
     miniBar.appendChild(miniFill);
 
     left.appendChild(titleLine);
@@ -497,7 +506,7 @@ function renderSummaryView() {
     right.className = 'row-right';
     const scoreEl = document.createElement('strong');
     scoreEl.className = `row-score ${cls}`;
-    scoreEl.textContent = String(score);
+    scoreEl.textContent = `${ns}${dict.scoreUnit}`;
     const caretEl = document.createElement('span');
     caretEl.className = 'row-caret';
     caretEl.innerHTML = CHEVRON_SVG;
@@ -773,9 +782,9 @@ async function runHandsFreeSession() {
         result,
       };
 
-      const score = result.tightnessScore;
-      const cls = scoreClass(score);
-      el.stepFeedback.textContent = `${score} ${t().scoreUnit} / ${scoreTag(score)}`;
+      const ns = toNativeScore(result.tightnessScore);
+      const cls = nativeScoreClass(ns);
+      el.stepFeedback.textContent = `${ns}${t().scoreUnit} / ${nativeScoreTag(ns)}`;
       el.stepFeedback.className = `step-feedback ${cls}`;
       el.promptCard.classList.remove('is-speaking');
       el.promptCard.classList.add('advancing');
@@ -898,7 +907,7 @@ el.btnSetRef.addEventListener('click', () => {
     return;
   }
 
-  const { avgScore } = computeSummaryStats();
+  const { avgNativeScore } = computeSummaryStats();
   const byPromptId = new Map();
   for (const take of state.takes) {
     byPromptId.set(take.promptId, take.result);
@@ -906,7 +915,7 @@ el.btnSetRef.addEventListener('click', () => {
   state.referenceSet = {
     id: state.currentRunId || `ref-${Date.now()}`,
     mode: state.mode,
-    avgScore,
+    avgNativeScore,
     byPromptId,
   };
   showToast(t().refSetToast);

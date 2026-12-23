@@ -353,7 +353,7 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
     }
 
     // Score sub-components (volume-invariant & silence-offset-invariant)
-    const sAsp = Math.pow(clamp((aspirationMs - 24) / (98 - 24), 0, 1), 1.15);
+    const sAsp = Math.pow(clamp((aspirationMs - 22) / (88 - 22), 0, 1), 1.15);
     const sBurst = Math.pow(clamp((burstEnergyRatio - 0.09) / (0.36 - 0.09), 0, 1), 1.05);
     const sSlope = Math.pow(clamp((maxAttackSlope - 0.24) / (0.80 - 0.24), 0, 1), 1.2);
     const sHf = clamp((hfBurstDelta - 0.14) / (0.72 - 0.14), 0, 1);

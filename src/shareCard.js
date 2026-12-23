@@ -1,7 +1,8 @@
 /**
  * OnsetLab - SNS-ready 4:5 (1080x1350) Share Card PNG Generator
  *
- * Pure Canvas 2D renderer with zero external dependencies and warm editorial design.
+ * Pure Canvas 2D renderer with warm editorial design, clear native-likeness % scores,
+ * jargon-free labels, and guaranteed non-overlapping vertical layout.
  */
 
 const FONT_STACK =
@@ -21,10 +22,12 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function colorForScore(score) {
-  if (score <= 45) return '#0d9488';
-  if (score <= 59) return '#475569';
-  return '#dc4f44';
+function colorForNativeScore(nativeScore, mode) {
+  const targetColor = mode === 'ja' ? '#0d9488' : '#dc4f44';
+  const otherColor = mode === 'ja' ? '#dc4f44' : '#0d9488';
+  if (nativeScore >= 55) return targetColor;
+  if (nativeScore >= 38) return '#475569';
+  return otherColor;
 }
 
 function wrapText(ctx, text, maxWidth) {
@@ -49,10 +52,11 @@ function wrapText(ctx, text, maxWidth) {
  *
  * @param {{
  *   mode: 'ja' | 'zh',
- *   avgScore: number,
- *   typeLabel: string,
+ *   avgNativeScore: number,
+ *   avgTightness: number,
+ *   tierLabel: string,
  *   insight: string,
- *   takes: Array<{ promptText: string, result: any }>,
+ *   takes: Array<{ promptText: string, nativeScore: number, result: any }>,
  *   bestIndex: number,
  *   watchIndex: number,
  *   refCompareText?: string,
@@ -63,8 +67,9 @@ function wrapText(ctx, text, maxWidth) {
 export async function generateShareCard(payload) {
   const {
     mode,
-    avgScore,
-    typeLabel,
+    avgNativeScore,
+    avgTightness,
+    tierLabel,
     insight,
     takes,
     bestIndex,
@@ -82,17 +87,17 @@ export async function generateShareCard(payload) {
 
   const accent = mode === 'ja' ? '#0d9488' : '#dc4f44';
   const accentSoft = mode === 'ja' ? 'rgba(13, 148, 136, 0.13)' : 'rgba(220, 79, 68, 0.12)';
-  const scoreColor = colorForScore(avgScore);
+  const heroColor = colorForNativeScore(avgNativeScore, mode);
 
   // Outer warm background
   ctx.fillStyle = '#f4f2ec';
   ctx.fillRect(0, 0, W, H);
 
-  // Inner white editorial card
+  // Inner white card
   const cx = 56;
   const cy = 56;
   const cw = W - 112;
-  const ch = H - 112;
+  const ch = H - 112; // 1238
   roundRect(ctx, cx, cy, cw, ch, 42);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
@@ -104,107 +109,113 @@ export async function generateShareCard(payload) {
   const innerW = cw - 128;
 
   // 1. Top row: Wordmark + Mode pill
-  ctx.font = `800 38px ${FONT_STACK}`;
+  ctx.font = `800 36px ${FONT_STACK}`;
   ctx.fillStyle = '#1f2937';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('OnsetLab', innerX, cy + 84);
+  ctx.fillText('OnsetLab', innerX, cy + 72);
 
   const modeLabel = mode === 'ja' ? dict.shareModeJa : dict.shareModeZh;
-  ctx.font = `700 26px ${FONT_STACK}`;
-  const pillW = ctx.measureText(modeLabel).width + 48;
-  roundRect(ctx, innerX + innerW - pillW, cy + 56, pillW, 56, 28);
+  ctx.font = `700 24px ${FONT_STACK}`;
+  const pillW = ctx.measureText(modeLabel).width + 44;
+  roundRect(ctx, innerX + innerW - pillW, cy + 46, pillW, 52, 26);
   ctx.fillStyle = accentSoft;
   ctx.fill();
   ctx.fillStyle = accent;
   ctx.textAlign = 'center';
-  ctx.fillText(modeLabel, innerX + innerW - pillW / 2, cy + 85);
+  ctx.fillText(modeLabel, innerX + innerW - pillW / 2, cy + 73);
 
-  // 2. Hero Score + Type Pill
-  const scoreCenterX = W / 2;
-  ctx.font = `800 162px ${FONT_STACK}`;
-  const scoreStr = String(avgScore);
+  // 2. Hero Score Label + Native Likeness % + Tier Badge
+  const centerX = W / 2;
+  const scoreLabel = mode === 'ja' ? dict.scoreLabelJa : dict.scoreLabelZh;
+  ctx.font = `700 26px ${FONT_STACK}`;
+  ctx.fillStyle = '#6b7280';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(scoreLabel, centerX, cy + 140);
+
+  const scoreStr = String(avgNativeScore);
+  ctx.font = `800 148px ${FONT_STACK}`;
   const scoreW = ctx.measureText(scoreStr).width;
-  ctx.font = `700 42px ${FONT_STACK}`;
+  ctx.font = `700 54px ${FONT_STACK}`;
   const unitW = ctx.measureText(dict.scoreUnit).width;
-  const totalScoreW = scoreW + 12 + unitW;
+  const totalScoreW = scoreW + 8 + unitW;
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#1f2937';
-  ctx.font = `800 162px ${FONT_STACK}`;
-  ctx.fillText(scoreStr, scoreCenterX - totalScoreW / 2, cy + 292);
+  ctx.font = `800 148px ${FONT_STACK}`;
+  ctx.fillText(scoreStr, centerX - totalScoreW / 2, cy + 278);
   ctx.fillStyle = '#6b7280';
-  ctx.font = `700 42px ${FONT_STACK}`;
-  ctx.fillText(dict.scoreUnit, scoreCenterX - totalScoreW / 2 + scoreW + 12, cy + 286);
+  ctx.font = `700 54px ${FONT_STACK}`;
+  ctx.fillText(dict.scoreUnit, centerX - totalScoreW / 2 + scoreW + 8, cy + 272);
 
-  // Type pill
-  ctx.font = `700 30px ${FONT_STACK}`;
-  const tW = ctx.measureText(typeLabel).width + 52;
-  roundRect(ctx, scoreCenterX - tW / 2, cy + 322, tW, 60, 30);
-  ctx.fillStyle = scoreColor;
+  // Tier pill
+  ctx.font = `700 28px ${FONT_STACK}`;
+  const tierW = ctx.measureText(tierLabel).width + 52;
+  roundRect(ctx, centerX - tierW / 2, cy + 306, tierW, 54, 27);
+  ctx.fillStyle = heroColor;
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(typeLabel, scoreCenterX, cy + 353);
+  ctx.fillText(tierLabel, centerX, cy + 334);
 
-  let meterY = cy + 448;
+  let meterY = cy + 422;
   if (refCompareText) {
-    ctx.font = `700 26px ${FONT_STACK}`;
+    ctx.font = `700 24px ${FONT_STACK}`;
     ctx.fillStyle = '#4b5563';
-    ctx.fillText(refCompareText, scoreCenterX, cy + 414);
-    meterY = cy + 468;
+    ctx.fillText(refCompareText, centerX, cy + 388);
+    meterY = cy + 444;
   }
 
-  // 3. Flat Soft <-> Tight Meter
+  // 3. Spectrum Meter: Japanese Voice <-> Chinese Voice
   const meterX = innerX;
   const meterW = innerW;
-  const meterH = 26;
+  const meterH = 24;
 
-  ctx.font = `700 24px ${FONT_STACK}`;
+  ctx.font = `700 23px ${FONT_STACK}`;
   ctx.fillStyle = '#6b7280';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(dict.meterSoft, meterX, meterY - 12);
+  ctx.fillText(dict.meterLeft, meterX, meterY - 11);
   ctx.textAlign = 'right';
-  ctx.fillText(dict.meterTight, meterX + meterW, meterY - 12);
+  ctx.fillText(dict.meterRight, meterX + meterW, meterY - 11);
 
-  roundRect(ctx, meterX, meterY, meterW, meterH, 13);
+  roundRect(ctx, meterX, meterY, meterW, meterH, 12);
   ctx.fillStyle = '#eceae5';
   ctx.fill();
 
   const zoneW = meterW * 0.45;
   const zoneX = mode === 'ja' ? meterX : meterX + meterW - zoneW;
-  roundRect(ctx, zoneX, meterY, zoneW, meterH, 13);
+  roundRect(ctx, zoneX, meterY, zoneW, meterH, 12);
   ctx.fillStyle = accentSoft;
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = accent;
   ctx.stroke();
 
-  const clamped = Math.max(4, Math.min(96, avgScore));
-  const markerX = meterX + (clamped / 100) * meterW;
+  const clampedPos = Math.max(4, Math.min(96, avgTightness));
+  const markerX = meterX + (clampedPos / 100) * meterW;
   ctx.beginPath();
-  ctx.arc(markerX, meterY + meterH / 2, 22, 0, Math.PI * 2);
-  ctx.fillStyle = scoreColor;
+  ctx.arc(markerX, meterY + meterH / 2, 20, 0, Math.PI * 2);
+  ctx.fillStyle = heroColor;
   ctx.fill();
   ctx.lineWidth = 6;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
 
-  // 4. 5-Phrase Breakdown Rows
-  let rowY = meterY + 86;
-  const rowH = 74;
-  const barX = innerX + 330;
-  const barW = innerW - 430;
+  // 4. 5-Phrase Breakdown Rows (native likeness % bar)
+  let rowY = meterY + 66;
+  const rowH = 68;
+  const barX = innerX + 382;
+  const barW = innerW - 498;
 
   takes.forEach((take, idx) => {
-    const s = take.result.tightnessScore;
-    const c = colorForScore(s);
+    const ns = take.nativeScore;
+    const c = colorForNativeScore(ns, mode);
     const cyRow = rowY + rowH / 2;
 
-    // Subtle divider
     if (idx > 0) {
       ctx.fillStyle = '#efede8';
       ctx.fillRect(innerX, rowY, innerW, 2);
@@ -213,10 +224,9 @@ export async function generateShareCard(payload) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#1f2937';
-    ctx.font = `700 32px ${FONT_STACK}`;
+    ctx.font = `700 28px ${FONT_STACK}`;
     ctx.fillText(take.promptText, innerX, cyRow);
 
-    // Mini badge for best / watch
     if (idx === bestIndex || (idx === watchIndex && watchIndex !== bestIndex)) {
       const textW = ctx.measureText(take.promptText).width;
       const bText =
@@ -227,11 +237,11 @@ export async function generateShareCard(payload) {
           : mode === 'ja'
             ? dict.summaryWatchJa
             : dict.summaryWatchZh;
-      ctx.font = `700 18px ${FONT_STACK}`;
-      const bw = ctx.measureText(bText).width + 20;
-      const bx = Math.min(innerX + textW + 14, barX - bw - 14);
-      if (bx > innerX + 40) {
-        roundRect(ctx, bx, cyRow - 16, bw, 32, 16);
+      ctx.font = `700 16px ${FONT_STACK}`;
+      const bw = ctx.measureText(bText).width + 18;
+      const bx = innerX + textW + 12;
+      if (bx + bw <= barX - 14) {
+        roundRect(ctx, bx, cyRow - 14, bw, 28, 14);
         ctx.fillStyle = idx === bestIndex ? accentSoft : '#f2f1ed';
         ctx.fill();
         ctx.fillStyle = idx === bestIndex ? accent : '#4b5563';
@@ -240,30 +250,28 @@ export async function generateShareCard(payload) {
       }
     }
 
-    // Score bar
     roundRect(ctx, barX, cyRow - 8, barW, 16, 8);
     ctx.fillStyle = '#eceae5';
     ctx.fill();
 
-    const fillW = Math.max(16, (Math.max(4, Math.min(100, s)) / 100) * barW);
+    const fillW = Math.max(16, (Math.max(4, Math.min(100, ns)) / 100) * barW);
     roundRect(ctx, barX, cyRow - 8, fillW, 16, 8);
     ctx.fillStyle = c;
     ctx.fill();
 
-    // Numeric score
-    ctx.font = `800 34px ${FONT_STACK}`;
+    ctx.font = `800 30px ${FONT_STACK}`;
     ctx.fillStyle = c;
     ctx.textAlign = 'right';
-    ctx.fillText(String(s), innerX + innerW, cyRow);
+    ctx.fillText(`${ns}%`, innerX + innerW, cyRow);
 
     rowY += rowH;
   });
 
-  // 5. Representative Onset Curve Box
+  // 5. Representative Onset Curve Box (jargon-free caption)
   const curveTake = takes[bestIndex] || takes[0];
-  const boxY = rowY + 34;
-  const boxH = 178;
-  roundRect(ctx, innerX, boxY, innerW, boxH, 22);
+  const boxY = rowY + 24;
+  const boxH = 148;
+  roundRect(ctx, innerX, boxY, innerW, boxH, 20);
   ctx.fillStyle = '#f8f9fb';
   ctx.fill();
   ctx.lineWidth = 2;
@@ -272,25 +280,21 @@ export async function generateShareCard(payload) {
 
   if (curveTake?.result?.zoom?.envelope?.length > 1) {
     const env = curveTake.result.zoom.envelope;
-    const pLeft = innerX + 28;
-    const pRight = innerX + innerW - 28;
+    const pLeft = innerX + 26;
+    const pRight = innerX + innerW - 26;
     const pTop = boxY + 46;
-    const pBot = boxY + boxH - 28;
+    const pBot = boxY + boxH - 22;
     const spanMs = 210;
 
-    ctx.font = `600 21px ${FONT_STACK}`;
+    ctx.font = `600 20px ${FONT_STACK}`;
     ctx.fillStyle = '#6b7280';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const aspMs = curveTake.result.metrics.aspirationMs || 0;
-    const metricLabel =
-      curveTake.result.onsetType === 'plosive' && aspMs > 0
-        ? `${curveTake.promptText}  (VOT ${Math.round(aspMs)}ms / ${Math.round(curveTake.result.metrics.riseTimeMs)}ms)`
-        : `${curveTake.promptText}  (${Math.round(curveTake.result.metrics.riseTimeMs)}ms)`;
-    ctx.fillText(metricLabel, innerX + 26, boxY + 14);
+    const caption = dict.curveCaption.replace('{phrase}', curveTake.promptText);
+    ctx.fillText(caption, innerX + 24, boxY + 14);
 
     ctx.save();
-    ctx.strokeStyle = colorForScore(curveTake.result.tightnessScore);
+    ctx.strokeStyle = colorForNativeScore(curveTake.nativeScore, mode);
     ctx.lineWidth = 6;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -306,22 +310,23 @@ export async function generateShareCard(payload) {
     ctx.restore();
   }
 
-  // 6. Insight + Footer
-  ctx.font = `600 26px ${FONT_STACK}`;
+  // 6. Insight comment (max 2 lines) with guaranteed >= 70px clearance above footer
+  ctx.font = `600 25px ${FONT_STACK}`;
   ctx.fillStyle = '#374151';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  const lines = wrapText(ctx, insight, innerW - 20);
-  const insightY = boxY + boxH + 34;
+  const lines = wrapText(ctx, insight, innerW - 24);
+  const insightY = boxY + boxH + 26;
   lines.forEach((ln, i) => {
-    ctx.fillText(ln, W / 2, insightY + i * 38);
+    ctx.fillText(ln, centerX, insightY + i * 36);
   });
 
-  ctx.font = `600 22px ${FONT_STACK}`;
+  // Footer strictly anchored near bottom edge
+  ctx.font = `600 21px ${FONT_STACK}`;
   ctx.fillStyle = '#9ca3af';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(`OnsetLab · ${dict.shareFooter}`, W / 2, cy + ch - 42);
+  ctx.fillText(`OnsetLab · ${dict.shareFooter}`, centerX, cy + ch - 34);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   const dataUrl = canvas.toDataURL('image/png');

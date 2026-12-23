@@ -329,9 +329,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.step-feedback.soft {
-  background: var(--soft-bg);
-  color: var(--soft);
+.step-feedback.good {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .step-feedback.mid {
@@ -339,9 +339,14 @@ body {
   color: var(--slate);
 }
 
-.step-feedback.tight {
+.step-feedback.other {
   background: var(--tight-bg);
   color: var(--tight);
+}
+
+body[data-mode="zh"] .step-feedback.other {
+  background: var(--soft-bg);
+  color: var(--soft);
 }
 
 .done-pills {
@@ -368,16 +373,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.done-pill strong.soft {
-  color: var(--soft);
+.done-pill strong.good {
+  color: var(--accent);
 }
 
 .done-pill strong.mid {
   color: var(--slate);
 }
 
-.done-pill strong.tight {
+.done-pill strong.other {
   color: var(--tight);
+}
+
+body[data-mode="zh"] .done-pill strong.other {
+  color: var(--soft);
 }
 
 /* View B: Direct Result Share Card + Phrase Details */
@@ -525,16 +534,20 @@ body {
   border-radius: 999px;
 }
 
-.row-mini-fill.soft {
-  background: var(--soft);
+.row-mini-fill.good {
+  background: var(--accent);
 }
 
 .row-mini-fill.mid {
   background: var(--slate);
 }
 
-.row-mini-fill.tight {
+.row-mini-fill.other {
   background: var(--tight);
+}
+
+body[data-mode="zh"] .row-mini-fill.other {
+  background: var(--soft);
 }
 
 .row-right {
@@ -549,16 +562,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.row-score.soft {
-  color: var(--soft);
+.row-score.good {
+  color: var(--accent);
 }
 
 .row-score.mid {
   color: var(--slate);
 }
 
-.row-score.tight {
+.row-score.other {
   color: var(--tight);
+}
+
+body[data-mode="zh"] .row-score.other {
+  color: var(--soft);
 }
 
 .row-caret {
