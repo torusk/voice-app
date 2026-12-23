@@ -12,8 +12,8 @@
 
   --soft: #0ea5e9;
   --soft-bg: rgba(14, 165, 233, 0.12);
-  --tight: #dc4f44;
-  --tight-bg: rgba(220, 79, 68, 0.11);
+  --tight: #fb6f5c;
+  --tight-bg: rgba(251, 111, 92, 0.12);
   --slate: #475569;
 
   --accent: #0ea5e9;
@@ -25,9 +25,9 @@
 }
 
 body[data-mode="zh"] {
-  --accent: #dc4f44;
-  --accent-active: #b9382f;
-  --accent-soft: rgba(220, 79, 68, 0.12);
+  --accent: #fb6f5c;
+  --accent-active: #eb5946;
+  --accent-soft: rgba(251, 111, 92, 0.13);
 }
 
 * {
@@ -293,8 +293,8 @@ body {
 }
 
 .prompt-card.is-speaking {
-  border-color: #ef4444;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+  border-color: #1f2937;
+  box-shadow: 0 0 0 3px rgba(31, 41, 55, 0.1);
 }
 
 .prompt-cue {
@@ -678,7 +678,7 @@ body[data-mode="zh"] .row-score.other {
   position: absolute;
   inset: 0;
   border-radius: 16px;
-  background: rgba(239, 68, 68, 0.22);
+  background: rgba(31, 41, 55, 0.14);
   transform: scale(1);
   opacity: 0;
   pointer-events: none;
@@ -724,16 +724,16 @@ body[data-mode="zh"] .row-score.other {
 
 .record-btn[data-state="listening"] {
   background: #ffffff;
-  border-color: #ef4444;
-  color: #dc2626;
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
+  border-color: #1f2937;
+  color: #1f2937;
+  box-shadow: 0 0 0 4px rgba(31, 41, 55, 0.06);
 }
 
 .record-btn[data-state="speaking"] {
-  background: #ef4444;
-  border-color: #ef4444;
+  background: #1f2937;
+  border-color: #1f2937;
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.28);
+  box-shadow: 0 6px 18px rgba(31, 41, 55, 0.22);
 }
 
 .record-btn[data-state="advancing"] {
@@ -745,14 +745,15 @@ body[data-mode="zh"] .row-score.other {
 
 .rec-dot {
   display: none;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
-  background: #ef4444;
+  background: #fb6f5c;
   animation: recPulse 1s ease-in-out infinite;
 }
 
-.record-btn[data-state="listening"] .rec-dot {
+.record-btn[data-state="listening"] .rec-dot,
+.record-btn[data-state="speaking"] .rec-dot {
   display: inline-block;
 }
 

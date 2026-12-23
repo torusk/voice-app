@@ -205,3 +205,59 @@ test('plosive amplitude scaling and leading silence invariance (within 3 points)
     );
   }
 });
+
+test('whole-phrase jpPhrase scores in Japanese zone (<= 42)', () => {
+  const jp = generateSyntheticWave('jpPhrase', SAMPLE_RATE);
+  const res = analyzeOnset(jp, SAMPLE_RATE, { onsetType: 'plosive' });
+  assert.equal(res.ok, true);
+  assert.ok(
+    res.tightnessScore <= 42,
+    `Expected jpPhrase score <= 42, got ${res.tightnessScore} (metrics=${JSON.stringify(res.metrics)})`
+  );
+});
+
+test('whole-phrase zhPhrase scores in Chinese zone (>= 68) with clear separation', () => {
+  const jp = generateSyntheticWave('jpPhrase', SAMPLE_RATE);
+  const zh = generateSyntheticWave('zhPhrase', SAMPLE_RATE);
+  const jpRes = analyzeOnset(jp, SAMPLE_RATE, { onsetType: 'plosive' });
+  const zhRes = analyzeOnset(zh, SAMPLE_RATE, { onsetType: 'plosive' });
+  assert.equal(zhRes.ok, true);
+  assert.ok(
+    zhRes.tightnessScore >= 68,
+    `Expected zhPhrase score >= 68, got ${zhRes.tightnessScore} (metrics=${JSON.stringify(zhRes.metrics)})`
+  );
+  const diff = zhRes.tightnessScore - jpRes.tightnessScore;
+  assert.ok(diff >= 32, `Expected zhPhrase - jpPhrase >= 32, got ${diff}`);
+});
+
+test('whole-phrase amplitude scaling and leading silence invariance (within 3 points)', () => {
+  for (const kind of ['jpPhrase', 'zhPhrase']) {
+    const base = generateSyntheticWave(kind, SAMPLE_RATE);
+    const baseRes = analyzeOnset(base, SAMPLE_RATE, { onsetType: 'plosive' });
+    const quietRes = analyzeOnset(scaleWave(base, 0.35), SAMPLE_RATE, { onsetType: 'plosive' });
+    const loudRes = analyzeOnset(scaleWave(base, 1.8), SAMPLE_RATE, { onsetType: 'plosive' });
+    const p200 = analyzeOnset(prependSilence(base, 0.2, SAMPLE_RATE), SAMPLE_RATE, {
+      onsetType: 'plosive',
+    });
+    const p600 = analyzeOnset(prependSilence(base, 0.6, SAMPLE_RATE), SAMPLE_RATE, {
+      onsetType: 'plosive',
+    });
+
+    assert.ok(
+      Math.abs(quietRes.tightnessScore - baseRes.tightnessScore) <= 3,
+      `${kind} 0.35x drift: ${quietRes.tightnessScore} vs ${baseRes.tightnessScore}`
+    );
+    assert.ok(
+      Math.abs(loudRes.tightnessScore - baseRes.tightnessScore) <= 3,
+      `${kind} 1.8x drift: ${loudRes.tightnessScore} vs ${baseRes.tightnessScore}`
+    );
+    assert.ok(
+      Math.abs(p200.tightnessScore - baseRes.tightnessScore) <= 3,
+      `${kind} +200ms drift: ${p200.tightnessScore} vs ${baseRes.tightnessScore}`
+    );
+    assert.ok(
+      Math.abs(p600.tightnessScore - baseRes.tightnessScore) <= 3,
+      `${kind} +600ms drift: ${p600.tightnessScore} vs ${baseRes.tightnessScore}`
+    );
+  }
+});

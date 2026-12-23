@@ -5,7 +5,7 @@
 function scoreColor(score) {
   if (score <= 45) return { stroke: '#0ea5e9', fill: 'rgba(14, 165, 233, 0.14)' }; // Soft / Sky blue
   if (score <= 59) return { stroke: '#475569', fill: 'rgba(71, 85, 105, 0.12)' }; // Mid / Slate
-  return { stroke: '#dc2626', fill: 'rgba(220, 38, 38, 0.13)' }; // Tight / Crimson
+  return { stroke: '#fb6f5c', fill: 'rgba(251, 111, 92, 0.14)' }; // Tight / Bright coral
 }
 
 /**

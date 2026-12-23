@@ -2,12 +2,12 @@
  * OnsetLab - Hands-free 5-phrase guided session, zero-emoji SVG UI & direct share card
  */
 
-import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=12';
-import { AudioEngine } from './audio.js?v=12';
-import { I18N } from './i18n.js?v=12';
-import { PROMPTS } from './prompts.js?v=12';
-import { generateShareCard } from './shareCard.js?v=12';
-import { drawOnsetGraph } from './visualizer.js?v=12';
+import { analyzeOnset, generateSyntheticWave } from './analyzer.js?v=13';
+import { AudioEngine } from './audio.js?v=13';
+import { I18N } from './i18n.js?v=13';
+import { PROMPTS } from './prompts.js?v=13';
+import { generateShareCard } from './shareCard.js?v=13';
+import { drawOnsetGraph } from './visualizer.js?v=13';
 
 const STORAGE_KEYS = {
   lang: 'onsetlab_lang',
@@ -681,8 +681,8 @@ function runDemoSet(targetMode) {
   const prompts = PROMPTS[targetMode];
   const pattern =
     targetMode === 'ja'
-      ? ['jpPlosive', 'jpPlosive', 'zhPlosive', 'jpPlosive', 'naturalSoft']
-      : ['zhPlosive', 'zhPlosive', 'jpPlosive', 'zhPlosive', 'tight'];
+      ? ['jpPhrase', 'jpPlosive', 'zhPhrase', 'jpPhrase', 'naturalSoft']
+      : ['zhPhrase', 'zhPlosive', 'jpPhrase', 'zhPhrase', 'tight'];
 
   state.takes = prompts.map((p, idx) => {
     const samples = generateSyntheticWave(pattern[idx], sampleRate);

@@ -206,8 +206,113 @@ function extractZoomData(samples, sampleRate, normEnv, hopSize, hopMs, anchorIdx
   };
 }
 
+function computePhraseScore(env, zcr, hfRatio, noiseFloor, speechStartIdx) {
+  const len = env.length;
+  const start = clamp(speechStartIdx, 0, Math.max(0, len - 1));
+  const maxEnd = Math.min(len, start + 1300); // up to 2600ms
+
+  let phrasePeakRms = 0;
+  for (let i = start; i < maxEnd; i++) {
+    if (env[i] > phrasePeakRms) phrasePeakRms = env[i];
+  }
+  if (phrasePeakRms < 1e-6) {
+    return {
+      phraseScore: 0,
+      phraseAttackSharpness: 0,
+      phraseBurstDensity: 0,
+      phraseModulation: 0,
+    };
+  }
+
+  const activeThresh = Math.max(noiseFloor * 2.5, phrasePeakRms * 0.08);
+  let speechEndIdx = start;
+  for (let i = maxEnd - 1; i >= start; i--) {
+    if (env[i] >= activeThresh) {
+      speechEndIdx = i;
+      break;
+    }
+  }
+  const end = Math.max(start + 10, Math.min(maxEnd, speechEndIdx + 1));
+
+  // Normalize envelope by phrase peak (volume-invariant)
+  const norm = new Float32Array(end - start);
+  for (let i = start; i < end; i++) {
+    norm[i - start] = env[i] / phrasePeakRms;
+  }
+
+  // 1. Syllable attack sharpness: mean of top 3 positive 10ms slope peaks (>= 50ms apart)
+  const slopeSpan = 5; // 10ms
+  const candidates = [];
+  for (let i = 0; i < norm.length - slopeSpan; i++) {
+    const d = norm[i + slopeSpan] - norm[i];
+    if (d > 0.06) {
+      candidates.push({ idx: i, val: d });
+    }
+  }
+  candidates.sort((a, b) => b.val - a.val);
+  const picked = [];
+  for (const c of candidates) {
+    if (picked.every((p) => Math.abs(p.idx - c.idx) >= 25)) {
+      picked.push(c);
+      if (picked.length >= 3) break;
+    }
+  }
+  const topAttackMean =
+    picked.length > 0 ? picked.reduce((a, b) => a + b.val, 0) / picked.length : 0;
+  const sPhraseAttack = Math.pow(clamp((topAttackMean - 0.22) / (0.72 - 0.22), 0, 1), 1.2);
+
+  // 2. Burst / aspiration density across active frames
+  const frameActiveThresh = phrasePeakRms * 0.05;
+  let activeCount = 0;
+  let burstCount = 0;
+  let sumNorm = 0;
+  let sumSqNorm = 0;
+  let absSlopeSum = 0;
+  let absSlopeCount = 0;
+
+  for (let i = start; i < end; i++) {
+    if (env[i] >= frameActiveThresh) {
+      activeCount++;
+      if (zcr[i] >= 0.13 || hfRatio[i] >= 0.55) {
+        burstCount++;
+      }
+      const nv = norm[i - start];
+      sumNorm += nv;
+      sumSqNorm += nv * nv;
+      if (i - start + slopeSpan < norm.length) {
+        absSlopeSum += Math.abs(norm[i - start + slopeSpan] - nv);
+        absSlopeCount++;
+      }
+    }
+  }
+
+  const hfActiveRatio = activeCount > 0 ? burstCount / activeCount : 0;
+  const sPhraseBurst = clamp((hfActiveRatio - 0.05) / (0.34 - 0.05), 0, 1);
+
+  // 3. Amplitude modulation / dynamic contour across active frames
+  const meanNorm = activeCount > 0 ? sumNorm / activeCount : 0;
+  const variance = activeCount > 0 ? Math.max(0, sumSqNorm / activeCount - meanNorm * meanNorm) : 0;
+  const cov = meanNorm > 1e-6 ? Math.sqrt(variance) / meanNorm : 0;
+  const meanAbsSlope = absSlopeCount > 0 ? absSlopeSum / absSlopeCount : 0;
+  const modIndex = cov + 2.0 * meanAbsSlope;
+  const sPhraseMod = clamp((modIndex - 0.22) / (0.68 - 0.22), 0, 1);
+
+  const phraseScore = (0.45 * sPhraseAttack + 0.30 * sPhraseBurst + 0.25 * sPhraseMod) * 100;
+  const speechDurMs = (end - start) * DEFAULTS.hopMs;
+  const phraseWeight = speechDurMs >= 750 || picked.length >= 2 ? 0.45 : 0.25;
+
+  return {
+    phraseScore,
+    phraseWeight,
+    phraseAttackSharpness: topAttackMean,
+    phraseBurstDensity: hfActiveRatio,
+    phraseModulation: modIndex,
+  };
+}
+
 /**
- * Analyze vocal onset tightness or plosive/aspiration strength from raw mono PCM samples.
+ * Analyze vocal onset & whole-phrase delivery from raw mono PCM samples.
+ * Combines initial onset analysis (55%) with whole-phrase acoustic delivery (45%).
  *
  * @param {Float32Array | number[]} rawSamples
  * @param {number} sampleRate
@@ -358,7 +463,9 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
     const sSlope = Math.pow(clamp((maxAttackSlope - 0.24) / (0.80 - 0.24), 0, 1), 1.2);
     const sHf = clamp((hfBurstDelta - 0.14) / (0.72 - 0.14), 0, 1);
 
-    const rawScore = (0.45 * sAsp + 0.25 * sBurst + 0.15 * sSlope + 0.15 * sHf) * 100;
+    const onsetRawScore = (0.45 * sAsp + 0.25 * sBurst + 0.15 * sSlope + 0.15 * sHf) * 100;
+    const phrase = computePhraseScore(env, zcr, hfRatio, noiseFloor, plosiveStartIdx);
+    const rawScore = (1 - phrase.phraseWeight) * onsetRawScore + phrase.phraseWeight * phrase.phraseScore;
     const tightnessScore = Math.round(clamp(rawScore + calibrationOffset, 0, 100));
 
     const zoom = extractZoomData(
@@ -382,6 +489,8 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
         earlyEnergyRatio: Math.round(burstEnergyRatio * 1000) / 1000,
         onsetEdgeRatio: Math.round(hfBurstDelta * 1000) / 1000,
         aspirationMs: Math.round(aspirationMs * 10) / 10,
+        onsetScore: Math.round(onsetRawScore),
+        phraseScore: Math.round(phrase.phraseScore),
       },
       subScores: {
         sAsp: Math.round(sAsp * 100),
@@ -461,7 +570,9 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
   const onsetEdgeRatio = diffDelta + Math.max(0, crestDelta) * 0.15;
   const sEdge = clamp((onsetEdgeRatio - 0.12) / (0.50 - 0.12), 0, 1);
 
-  const rawScore = (0.40 * sRise + 0.30 * sSlope + 0.20 * sEarly + 0.10 * sEdge) * 100;
+  const onsetRawScore = (0.40 * sRise + 0.30 * sSlope + 0.20 * sEarly + 0.10 * sEdge) * 100;
+  const phrase = computePhraseScore(env, zcr, hfRatio, noiseFloor, t10Idx);
+  const rawScore = (1 - phrase.phraseWeight) * onsetRawScore + phrase.phraseWeight * phrase.phraseScore;
   const tightnessScore = Math.round(clamp(rawScore + calibrationOffset, 0, 100));
 
   const zoom = extractZoomData(samples, sampleRate, normEnv, hopSize, hopMs, t10Idx, riseTimeMs);
@@ -477,6 +588,8 @@ export function analyzeOnset(rawSamples, sampleRate, options = {}) {
       earlyEnergyRatio: Math.round(earlyEnergyRatio * 1000) / 1000,
       onsetEdgeRatio: Math.round(onsetEdgeRatio * 1000) / 1000,
       aspirationMs: 0,
+      onsetScore: Math.round(onsetRawScore),
+      phraseScore: Math.round(phrase.phraseScore),
     },
     subScores: {
       sRise: Math.round(sRise * 100),
@@ -508,14 +621,15 @@ function createRng(seed) {
 }
 
 /**
- * Generate a 1.0s synthetic voice-like signal for demos & automated tests.
+ * Generate a synthetic voice-like signal for demos & automated tests.
  *
- * @param {'soft' | 'naturalSoft' | 'tight' | 'jpPlosive' | 'zhPlosive'} type
+ * @param {'soft' | 'naturalSoft' | 'tight' | 'jpPlosive' | 'zhPlosive' | 'jpPhrase' | 'zhPhrase'} type
  * @param {number} [sampleRate=44100]
  * @returns {Float32Array}
  */
 export function generateSyntheticWave(type = 'soft', sampleRate = 44100) {
-  const durationSec = 1.0;
+  const isPhrase = type === 'jpPhrase' || type === 'zhPhrase';
+  const durationSec = isPhrase ? 1.45 : 1.0;
   const totalSamples = Math.round(sampleRate * durationSec);
   const samples = new Float32Array(totalSamples);
   const seeds = {
@@ -524,16 +638,68 @@ export function generateSyntheticWave(type = 'soft', sampleRate = 44100) {
     naturalSoft: 20261223,
     jpPlosive: 20261224,
     zhPlosive: 20261225,
+    jpPhrase: 20261226,
+    zhPhrase: 20261227,
   };
   const rng = createRng(seeds[type] || 20261221);
 
   const f0 = 165;
   const onsetSec = 0.25;
-  const endSec = 0.85;
+  const endSec = isPhrase ? 1.32 : 0.85;
   const noiseLevel = 0.0025;
 
-  // High-pass differentiated noise state for realistic aspiration
   let prevNoise = 0;
+
+  if (isPhrase) {
+    const isZh = type === 'zhPhrase';
+    // 4 syllables across ~1.07s
+    const sylStarts = [0.25, 0.52, 0.79, 1.05];
+    const sylLen = isZh ? 0.23 : 0.265;
+    const aspDur = isZh ? 0.085 : 0.022;
+    const aspAmp = isZh ? 0.20 : 0.048;
+    const vowelAttack = isZh ? 0.012 : 0.048;
+
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sampleRate;
+      const bgNoise = (rng() * 2 - 1) * noiseLevel;
+      let sig = 0;
+
+      for (let s = 0; s < sylStarts.length; s++) {
+        const sStart = sylStarts[s];
+        const sEnd = sStart + sylLen;
+        if (t < sStart || t > sEnd) continue;
+
+        const dt = t - sStart;
+        const rem = sEnd - t;
+        const rel = rem < (isZh ? 0.035 : 0.055) ? Math.sin((rem / (isZh ? 0.035 : 0.055)) * (Math.PI / 2)) : 1.0;
+
+        if (dt < aspDur) {
+          const white = rng() * 2 - 1;
+          const hpNoise = (white - prevNoise) * 0.7;
+          prevNoise = white;
+          const bEnv = dt < 0.006 ? 1.0 : Math.exp(-(dt - 0.006) / (isZh ? 0.052 : 0.014));
+          sig += hpNoise * bEnv * aspAmp * rel;
+        }
+
+        if (dt >= aspDur - 0.004) {
+          const vdt = Math.max(0, dt - (aspDur - 0.004));
+          const vEnv =
+            vdt < vowelAttack ? 0.5 * (1 - Math.cos(Math.PI * (vdt / vowelAttack))) * 0.45 : 0.45;
+          const pitch = f0 * (isZh ? (s % 2 === 0 ? 1.18 : 0.92) : 1.0);
+          const base =
+            0.55 * Math.sin(2 * Math.PI * pitch * vdt) +
+            0.28 * Math.sin(2 * Math.PI * pitch * 2 * vdt) +
+            0.14 * Math.sin(2 * Math.PI * pitch * 3 * vdt) +
+            0.06 * Math.sin(2 * Math.PI * pitch * 4 * vdt);
+          sig += vEnv * rel * base;
+        }
+      }
+
+      samples[i] = bgNoise + sig;
+    }
+
+    return samples;
+  }
 
   for (let i = 0; i < totalSamples; i++) {
     const t = i / sampleRate;
